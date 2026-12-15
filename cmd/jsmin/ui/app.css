@@ -357,3 +357,4 @@ body.resizing { cursor: col-resize; user-select: none; }
 .switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 #rproxy { margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .switch .knob { transition: none; } }
+.btn.lang { font-weight: 650; font-size: 12px; min-width: 34px; justify-content: center; }
