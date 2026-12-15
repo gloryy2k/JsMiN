@@ -516,6 +516,11 @@ Bearer; role-diff customer/anon = 32 entity (16 endpoint `called=[customer]`, `f
 cách lái: `POST /api/Users`, `/api/SecurityAnswers` là lời gọi đăng ký (anon cũng gọi được). Sửa từ lab: trong lúc record
 đang chạy, sighting đã ghi nhưng chưa phân tích → Overview báo "lần nạp mới nhất = recording" mà 0 mới; giờ dashboard
 lấy mốc từ các lần nạp bắt đầu TRƯỚC tác vụ đang chạy (`store.LastNewImportBefore`; CLI `new` trong lúc record vẫn như cũ).
+Record qua Burp từ UI (Burp Pro ở `127.0.0.1:8080`, Intercept tắt; role customer, profile còn phiên đăng nhập): Chrome chạy
+`--proxy-server=127.0.0.1:8080 --proxy-bypass-list=<-loopback>`; request có trong HTTP history của Burp (kèm Bearer +
+cookie) VÀ trong jsmin: 44 script, 131 request (≈ lần record trực tiếp 46/138). Hộp Record có nút bật/tắt proxy (Glory
+2026-12-15): mặc định tắt; bật → ô địa chỉ hiện `127.0.0.1:8080` (hoặc địa chỉ dùng lần trước), nhớ trong localStorage;
+bật mà để trống → lỗi, không gửi.
 
 **Test chưa chạy được — làm sau:**
 - ~~`record` role **admin** trên Juice~~ (xong 2026-12-15, xem trên). (2026-12-14 đã validate

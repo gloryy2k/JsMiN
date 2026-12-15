@@ -348,3 +348,12 @@ body.resizing { cursor: col-resize; user-select: none; }
 .btn.danger-fill { background: var(--secret); border-color: var(--secret); color: #fff; }
 .btn.danger-fill[disabled] { background: transparent; color: var(--ink-3); border-color: var(--rule); }
 #delname { font-family: var(--code); }
+.switchrow { display: flex; align-items: center; gap: 10px; }
+.switchrow label { margin: 0; cursor: pointer; }
+.switch { position: relative; width: 36px; height: 20px; flex: none; border-radius: 10px; border: 1px solid var(--rule); background: var(--sheet-2, var(--rule)); cursor: pointer; padding: 0; }
+.switch .knob { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink-3); transition: left .12s ease-out; }
+.switch[aria-checked="true"] { background: var(--focus); border-color: var(--focus); }
+.switch[aria-checked="true"] .knob { left: 18px; background: #fff; }
+.switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#rproxy { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .switch .knob { transition: none; } }

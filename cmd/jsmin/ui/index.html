@@ -99,9 +99,10 @@
       <select id="rrole" class="roleselect"></select>
       <input type="text" id="rrole-new" class="newrole" placeholder="Name of the new role, e.g. manager" hidden>
       <div class="hint">One role per login. "anon" means logged out: if jsmin sees a login while recording as anon, it warns you.</div></div>
-    <div class="field"><label for="rproxy">Proxy</label>
-      <input type="text" id="rproxy" placeholder="127.0.0.1:8080" autocomplete="off">
-      <div class="hint">Optional. Set it to your Burp listener to see the same traffic in Burp.</div></div>
+    <div class="field"><div class="switchrow"><button type="button" class="switch" id="rproxyon" role="switch" aria-checked="false" aria-describedby="rproxy-hint"><span class="knob"></span></button>
+      <label for="rproxyon" id="rproxy-lbl">Send through a proxy (Burp)</label></div>
+      <input type="text" id="rproxy" value="127.0.0.1:8080" placeholder="127.0.0.1:8080" autocomplete="off" aria-labelledby="rproxy-lbl" hidden>
+      <div class="hint" id="rproxy-hint">Off: Chrome connects directly. On: traffic also shows in Burp; the profile then accepts Burp's certificate.</div></div>
     <details class="more"><summary>Use another browser</summary>
       <div class="field"><label for="rchrome">Path to chrome.exe</label><input type="text" id="rchrome" placeholder="Installed Chrome" autocomplete="off">
       <div class="hint">For example Burp's Chromium. Empty uses the installed Chrome.</div></div></details>

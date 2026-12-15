@@ -1262,7 +1262,7 @@ function openDialog(id, opts = {}) {
   if (!S.project && id !== "dlg-new" && id !== "dlg-delete") { toast("Create or pick a project first", true); return; }
   const dlg = $("#" + id);
   $$(".err", dlg).forEach(e => e.hidden = true);
-  if (id === "dlg-record") { fillRoles($("#rrole"), opts.role); }
+  if (id === "dlg-record") { fillRoles($("#rrole"), opts.role); setRecProxy(localStorage.getItem("jsmin.recproxy") === "on"); }
   if (id === "dlg-import") { fillRoles($("#irole"), opts.role); S.importFile = null; $("#dropname").textContent = 'Burp "Save items" XML, a HAR file, an APK or a mask scan JSON'; $("#ipath").value = ""; $("#ifile").value = ""; }
   if (id === "dlg-fetch") openFetch();
   if (id === "dlg-export") openExport(opts.preset);
@@ -1287,7 +1287,11 @@ async function submitRecord() {
   const role = roleValue($("#rrole"));
   if (!NAME_RE.test(role)) return showErr("rec-err", "A role name is letters, digits, dots, dashes or underscores.");
   try {
-    S.job = await api(P("record"), { method: "POST", body: { role, proxy: $("#rproxy").value.trim(), chrome: $("#rchrome").value.trim() } });
+    const proxyOn = $("#rproxyon").getAttribute("aria-checked") === "true", proxy = proxyOn ? $("#rproxy").value.trim() : "";
+    if (proxyOn && !proxy) { return showErr("rec-err", "Give the proxy address, e.g. 127.0.0.1:8080, or switch the proxy off."); }
+    localStorage.setItem("jsmin.recproxy", proxyOn ? "on" : "off");
+    if (proxyOn) localStorage.setItem("jsmin.recproxyaddr", proxy);
+    S.job = await api(P("record"), { method: "POST", body: { role, proxy, chrome: $("#rchrome").value.trim() } });
     $("#dlg-record").close();
     toast(`Chrome is opening as ${role}. Use the app, then press Stop or close Chrome.`);
     pollSoon();
@@ -1465,6 +1469,13 @@ async function submitDelete() {
   } catch (err) { showErr("del-err", err.message); $("#dodelete").disabled = $("#delconfirm").value !== name; }
 }
 
+// The proxy switch of the record dialog: off sends no proxy; on shows the address, 127.0.0.1:8080 unless one was used before.
+function setRecProxy(on) {
+  $("#rproxyon").setAttribute("aria-checked", String(on));
+  $("#rproxy").hidden = !on;
+  if (on && !$("#rproxy").value.trim()) $("#rproxy").value = localStorage.getItem("jsmin.recproxyaddr") || "127.0.0.1:8080";
+}
+
 // ---------- jobs & status ----------
 function jobSummary(j) {
   const r = j.result || {};
@@ -1564,6 +1575,7 @@ function wire() {
   }
   for (const id of ["rrole", "irole"]) $("#" + id).addEventListener("change", ev => { const n = $("#" + id + "-new"); n.hidden = ev.target.value !== "+"; if (!n.hidden) n.focus(); });
   $$("dialog").forEach(d => d.addEventListener("input", () => $$(".err", d).forEach(e => e.hidden = true))); // an old error goes once the person edits
+  $("#rproxyon").addEventListener("click", () => { const on = $("#rproxyon").getAttribute("aria-checked") !== "true"; setRecProxy(on); if (on) $("#rproxy").focus(); });
   $("#delconfirm").addEventListener("input", ev => { $("#dodelete").disabled = ev.target.value !== S.deleting; });
   $$("input[name=fmt]").forEach(r => r.addEventListener("change", updateExport));
   $("#ewhich").addEventListener("change", updateExport);
