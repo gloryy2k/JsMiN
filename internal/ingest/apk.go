@@ -59,7 +59,12 @@ func apkAssets(name string, data []byte) ([]Entry, error) {
 		return nil, err
 	}
 	var out []Entry
+	var vers []string
 	for _, f := range zr.File {
+		if line := libVersionFile(f); line != "" {
+			vers = append(vers, line)
+			continue
+		}
 		if !strings.HasPrefix(f.Name, "assets/") || f.UncompressedSize64 > MaxBody {
 			continue
 		}
@@ -86,7 +91,32 @@ func apkAssets(name string, data []byte) ([]Entry, error) {
 		}
 		out = append(out, e)
 	}
+	if len(vers) > 0 {
+		// One listing per APK: the library files are tiny and often identical ("1.9.0"), and the
+		// analyzer sees bytes, not file names. Each line keeps the file name next to its content.
+		sort.Strings(vers)
+		out = append(out, Entry{URL: "apk://" + name + "/META-INF (library versions)", Method: "GET", Kind: "apkmeta",
+			Body: []byte(strings.Join(vers, "\n") + "\n")})
+	}
 	return out, nil
+}
+
+// libVersionFile: "path content" for the version files Gradle packs into an APK —
+// META-INF/<group>_<artifact>.version (AndroidX, Material…) and <client>.properties at the root
+// (Play services, Firebase). "" for any other file.
+func libVersionFile(f *zip.File) string {
+	isVer := strings.HasPrefix(f.Name, "META-INF/") && strings.HasSuffix(f.Name, ".version") && !strings.Contains(f.Name[9:], "/")
+	isProp := !strings.Contains(f.Name, "/") && strings.HasSuffix(f.Name, ".properties")
+	if !isVer && !isProp || f.UncompressedSize64 > 1024 {
+		return ""
+	}
+	rc, err := f.Open()
+	if err != nil {
+		return ""
+	}
+	b, _ := io.ReadAll(rc)
+	rc.Close()
+	return f.Name + " " + strings.Join(strings.Fields(string(b)), " ")
 }
 
 // jadx decompiles the APKs and returns app sources worth reading plus manifest/resources.

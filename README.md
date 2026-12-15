@@ -31,9 +31,10 @@ scope. Only this computer can open it. `--port`, `--no-open`.
 jsmin init acme --scope app.acme.com,*.api.acme.com
 jsmin record --project acme --role anon [--proxy 127.0.0.1:8080]   # you drive Chrome; close it to finish
 jsmin import burp.xml|file.har|folder|base.apk|mask-scan.json --project acme --role admin
-jsmin list --project acme [--kind endpoint|secret|param|route|lib|host] [--all]   # --all: also out-of-scope, ignored and weak (low-confidence) candidates
+jsmin list --project acme [--kind endpoint|secret|param|route|lib|host|graphql_op] [--all]   # --all: also out-of-scope, ignored and weak (low-confidence) candidates
 jsmin fetch --project acme --plan      # lists lazy chunks/.map the stored code names (webpack, Next, Vite); sends nothing
 jsmin fetch --project acme --yes       # GET those (in scope, static files only)
+jsmin vulns --project acme --plan|--yes   # known advisories of the libs found (npm; Android libs as Maven), from OSV — sends only package name + version to api.osv.dev
 jsmin new | changed | stale --days 30 | roles --high admin --low anon --project acme
 jsmin report --project acme            # static HTML
 jsmin export --project acme --format openapi --out acme.json   # for atz

@@ -158,17 +158,13 @@ func htmlAttrs(hash string, body []byte) []model.Finding {
 	return out
 }
 
-// Secrets the strong rules may not know: well-known prefixes, and a long literal assigned to a
-// name that says secret. Group 1 (or the whole match) is the value.
+// Secrets the strong rules are not sure of: a JWT (often a sample), and a literal assigned to a
+// name that says secret. Known prefixes are strong rules (secrets.go). Group 1 (or the whole match) is the value.
 var weakSecretRes = []struct {
 	kind string
 	re   *regexp.Regexp
 }{
-	{"stripe_key", regexp.MustCompile(`\b((?:sk|rk|pk)_(?:live|test)_[0-9A-Za-z]{10,})`)},
-	{"slack_webhook", regexp.MustCompile(`(https://hooks\.slack\.com/services/[A-Za-z0-9/_-]{20,})`)},
-	{"sentry_dsn", regexp.MustCompile(`(https://[0-9a-f]{32}@[A-Za-z0-9.-]*sentry\.io/[0-9]+)`)},
 	{"jwt", regexp.MustCompile(`\b(eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})`)},
-	{"private_key", regexp.MustCompile(`(-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----)`)},
 	{"named_secret", regexp.MustCompile(`(?i)(?:secret|private_?key|client_?secret|api_?key|apikey|access_?token|auth_?token|passw(?:or)?d)["']?\s*[:=]\s*["']([^"'\s]{8,200})["']`)},
 }
 

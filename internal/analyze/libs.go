@@ -18,7 +18,7 @@ type libSig struct {
 	version *regexp.Regexp // last capture group = version
 }
 
-// Rule data (analyzer version bumps when it changes). No CVE lookup: there is no offline database.
+// Rule data (analyzer version bumps when it changes). Advisories come later, from `jsmin vulns` (OSV).
 var libSigs = []libSig{
 	{name: "angular", version: regexp.MustCompile("ng-version[\"'`]\\s*,\\s*[\"'`]" + ver)},
 	{name: "react", anchor: regexp.MustCompile(`@license React\b`), version: regexp.MustCompile(`\bversion\s*[=:]\s*["']` + ver + `["']`)},

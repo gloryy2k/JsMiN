@@ -58,7 +58,7 @@ func schema(props map[string]any, required ...string) map[string]any {
 
 func str(t string) map[string]any { return map[string]any{"type": "string", "description": t} }
 
-var kinds = []any{"endpoint", "param", "secret", "host", "route", "lib"}
+var kinds = []any{"endpoint", "param", "secret", "host", "route", "lib", "graphql_op"}
 
 var mcpTools = []mcpTool{
 	{Name: "summary", Description: "Project overview: scope, imports, counts per kind, roles seen, analyzer version.",
@@ -235,11 +235,12 @@ type row struct {
 	FirstSeen  int64      `json:"first_seen"`
 	LastSeen   int64      `json:"last_seen"`
 	Evidence   int        `json:"evidence"`
+	Vulns      int        `json:"vulns,omitempty"` // lib: OSV advisories (`jsmin vulns`); details in get_entity
 }
 
 func compact(e store.Entity) row {
 	return row{e.Kind, e.Identity, strs(e.Attrs["methods"]), e.Roles, e.Called, e.Status, e.ChangedAt != 0, e.InScope,
-		e.Confidence, e.Interest, e.FirstSeen, e.LastSeen, len(e.Evidence)}
+		e.Confidence, e.Interest, e.FirstSeen, e.LastSeen, len(e.Evidence), len(e.Vulns)}
 }
 
 // page returns rows that fit the byte cap with room for the envelope, and the next offset.

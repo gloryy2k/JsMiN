@@ -55,6 +55,12 @@ Mọi kết quả là **ứng viên**; người hoặc atz mới kiểm chứng.
 - Roles: chỉ có 1 role → role-diff không làm được; ghi "thiếu role cao/thấp".
 - `list_entities(kind=lib)` + `list_entities(kind=route, limit=100)`: framework, version lib,
   số route. Route nhiều mà endpoint ít → thiếu chunk lazy hoặc thiếu request quan sát.
+  Lib có `vulns` (số advisory OSV; chi tiết qua `get_entity`) → ghi CVE vào thẻ lib, nói rõ "version đoán từ banner,
+  advisory chưa kiểm khả năng khai thác". Lib còn `vulns_unchecked` → đề nghị người chạy `jsmin vulns --plan/--yes`.
+- `list_entities(kind=graphql_op)`: app GraphQL → mỗi query/mutation có tên là một mục (`mutation DeleteUser`,
+  attrs `root_fields`, `variables`). Mutation = ghi dữ liệu → đưa vào checklist AuthZ như endpoint ghi; root field
+  là resolver cần kiểm phân quyền. Chỉ thấy `/graphql` mà 0 `graphql_op` → query nằm ở dạng jsmin chưa đọc
+  (persisted query, `?query=` mã hoá URL, AST lạ) → săn ở bước 4b.
 - Có sourcemap không: `search_asset(pattern="sourceMappingURL=", limit=5)` và kind/`transform`
   `sourcemap` trong kết quả. Có source gốc → ưu tiên đọc nó (tên biến thật).
 - `jsmin fetch --project p --plan --json` (agent tự chạy được, không gửi gì) → còn ứng viên
@@ -144,7 +150,7 @@ cho toàn danh sách và context còn dư)
 ## 3. Mẫu thẻ phân tích
 
 **Dòng tiêu đề là hợp đồng với dashboard** (`jsmin ui`, màn Analysis gắn thẻ vào entity theo nó):
-đúng dạng `### [N] <kind> <identity>` — `kind` một trong endpoint|secret|param|route|lib|host,
+đúng dạng `### [N] <kind> <identity>` — `kind` một trong endpoint|secret|param|route|lib|host|graphql_op,
 `identity` chép NGUYÊN VĂN từ `list_entities`/`get_entity` (không rút gọn, không thêm method, không
 bọc backtick). Thẻ gộp nhiều entity → mỗi entity một thẻ, hoặc tiêu đề cho entity chính.
 
@@ -170,7 +176,7 @@ Tiêu đề `### [R<N>] <tên ngắn của cấu trúc bị sót>` (chữ `R` đ
 
 ```markdown
 ### [R<N>] <tên cấu trúc, vd. "URL ghép từ mảng rồi join('/')">
-- **Loại:** sót hẳn | sai | weak cần nâng — kind: endpoint|secret|param|route|host|lib
+- **Loại:** sót hẳn | sai | weak cần nâng — kind: endpoint|secret|param|route|host|lib|graphql_op
 - **Gặp:** <số lần> · ví dụ: `<asset[:12]>@<offset>` (<url file>): `<trích ≤200 ký tự>`
 - **Ledger hiện có:** <không có | identity + vì sao sai/weak>
 - **Vì sao jsmin sót:** <cấu trúc analyzer chưa hiểu: jsluice không đi tới, constConcat không gấp, regex secret thiếu…>

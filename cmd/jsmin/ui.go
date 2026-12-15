@@ -91,6 +91,8 @@ func newUIServer(port string) *uiServer {
 	u.mux.HandleFunc("POST /api/p/{name}/export", u.api(u.export))
 	u.mux.HandleFunc("POST /api/p/{name}/record", u.api(u.record))
 	u.mux.HandleFunc("POST /api/p/{name}/fetch", u.api(u.fetch))
+	u.mux.HandleFunc("GET /api/p/{name}/vulnsplan", u.api(u.vulnsPlan))
+	u.mux.HandleFunc("POST /api/p/{name}/vulns", u.api(u.vulns))
 	u.mux.HandleFunc("POST /api/p/{name}/import", u.api(u.importFile))
 	u.mux.HandleFunc("POST /api/p/{name}/upload", u.api(u.upload))
 	u.mux.HandleFunc("POST /api/p/{name}/delete", u.api(u.deleteProject))
@@ -803,6 +805,41 @@ func (u *uiServer) fetch(r *http.Request) (any, error) {
 		defer st.Close()
 		return fetchCmd(st, "fetch", in.Proxy, false, delay, 200, stop, func(done, planned int) {
 			u.progress(j, done, planned, fmt.Sprintf("%d of %d files", done, planned))
+		}, io.Discard, true)
+	})
+}
+
+func (u *uiServer) vulnsPlan(r *http.Request) (any, error) {
+	name := r.PathValue("name")
+	if u.busy(name) {
+		return nil, uiError{http.StatusConflict, "a job is running on this project"}
+	}
+	st, err := store.Open(name)
+	if err != nil {
+		return nil, uiError{http.StatusNotFound, err.Error()}
+	}
+	defer st.Close()
+	return vulnsCmd(st, true, r.URL.Query().Get("refresh") == "1", nil, nil, io.Discard, true)
+}
+
+// vulns asks OSV about the project's lib versions (§2 #1: package name + version only).
+func (u *uiServer) vulns(r *http.Request) (any, error) {
+	var in struct{ Refresh bool }
+	if err := readJSON(r, &in); err != nil {
+		return nil, err
+	}
+	name := r.PathValue("name")
+	if err := projectExists(name); err != nil {
+		return nil, err
+	}
+	return u.start(name, "vulns", "Checking advisories", true, func(j *uiJob, stop <-chan struct{}) (any, error) {
+		st, err := store.Open(name)
+		if err != nil {
+			return nil, err
+		}
+		defer st.Close()
+		return vulnsCmd(st, false, in.Refresh, stop, func(done, total int) {
+			u.progress(j, done, total, fmt.Sprintf("%d of %d versions", done, total))
 		}, io.Discard, true)
 	})
 }

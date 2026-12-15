@@ -42,7 +42,7 @@ type envelope struct {
 	Error         any    `json:"error"`
 }
 
-const usage = "usage: jsmin <ui|init|import|record|fetch|list|new|changed|stale|roles|ignore|report|export|mcp|doctor|version> [flags]  (every command takes --json; no command opens the dashboard)"
+const usage = "usage: jsmin <ui|init|import|record|fetch|vulns|list|new|changed|stale|roles|ignore|report|export|mcp|doctor|version> [flags]  (every command takes --json; no command opens the dashboard)"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
@@ -71,8 +71,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	note := fs.String("note", "", "ignore: free text")
 	format := fs.String("format", "openapi", "export: openapi | wordlist | params")
 	outPath := fs.String("out", "", "report/export: output file")
-	plan := fs.Bool("plan", false, "fetch: list what would be downloaded, send nothing")
-	yes := fs.Bool("yes", false, "fetch: send the GET requests")
+	plan := fs.Bool("plan", false, "fetch/vulns: list what would be sent, send nothing")
+	yes := fs.Bool("yes", false, "fetch: send the GET requests; vulns: ask OSV")
+	again := fs.Bool("refresh", false, "vulns: ask again about versions already looked up")
 	delay := fs.Duration("delay", 500*time.Millisecond, "fetch: pause between requests")
 	fetchLimit := fs.Int("max", 200, "fetch: most files to download")
 	jadxPath := fs.String("jadx", "", "import .apk: jadx or jadx-gui folder/jar (default $JSMIN_JADX, then PATH)")
@@ -197,8 +198,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		if !*asJSON {
 			for _, e := range shown {
-				fmt.Fprintf(stdout, "%-8s %-70s %-14s conf=%.2f int=%.2f first=%s\n", e.Kind, e.Identity,
-					brief(e.Kind, e.Attrs), e.Confidence, e.Interest, time.Unix(e.FirstSeen, 0).Format("2006-01-02"))
+				fmt.Fprintf(stdout, "%-8s %-70s %-14s conf=%.2f int=%.2f first=%s%s\n", e.Kind, e.Identity,
+					brief(e.Kind, e.Attrs), e.Confidence, e.Interest, time.Unix(e.FirstSeen, 0).Format("2006-01-02"), vulnNote(e))
 			}
 			fmt.Fprintf(stdout, "%d shown of %d entities\n", len(shown), len(es))
 		}
@@ -258,6 +259,28 @@ func run(args []string, stdout, stderr io.Writer) int {
 			code = exitReview
 		}
 		return out(res, code, nil)
+
+	case "vulns":
+		if *project == "" || !*plan && !*yes {
+			return out(nil, exitPartial, errors.New("usage: jsmin vulns --project p --plan | --yes [--refresh]  (sends lib package names + versions to "+scopeOSV+")"))
+		}
+		st, err := store.Open(*project)
+		if err != nil {
+			return out(nil, exitPartial, err)
+		}
+		defer st.Close()
+		if _, err := refresh(st); err != nil {
+			return out(nil, exitPartial, err)
+		}
+		res, err := vulnsCmd(st, *plan, *again, nil, nil, stdout, *asJSON)
+		code := exitOK
+		switch {
+		case err != nil || len(res.Partial) > 0:
+			code = exitPartial
+		case *plan && len(res.Lookups) > 0 || res.Found > 0:
+			code = exitReview
+		}
+		return out(res, code, err)
 
 	case "mcp":
 		// Without --project every tool takes a project argument (one server for all projects).
@@ -487,6 +510,25 @@ func analyzePending(st *store.Store, r *importReport) error {
 }
 
 // brief is the one attr worth a column in text output.
+// vulnNote: the advisories `jsmin vulns` found for a lib, for one text line.
+func vulnNote(e store.Entity) string {
+	if len(e.Vulns) == 0 {
+		return ""
+	}
+	var ids []string
+	for _, v := range e.Vulns {
+		id := v.ID
+		for _, a := range v.Aliases {
+			if strings.HasPrefix(a, "CVE-") {
+				id = a
+				break
+			}
+		}
+		ids = append(ids, id+"@"+v.Version)
+	}
+	return fmt.Sprintf("  vulns=%d %s", len(ids), strings.Join(ids, ","))
+}
+
 func brief(k model.Kind, attrs map[string]any) string {
 	v := attrs["methods"]
 	switch k {
@@ -496,6 +538,8 @@ func brief(k model.Kind, attrs map[string]any) string {
 		v = attrs["framework"]
 	case model.Host:
 		v = attrs["category"]
+	case model.GraphQLOp:
+		v = attrs["root_fields"]
 	case model.Param:
 		v = attrs["location"]
 	}

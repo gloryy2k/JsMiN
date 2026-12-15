@@ -346,6 +346,9 @@ type Entity struct {
 	Called      []string `json:"called_by,omitempty"` // roles whose requests to it were observed
 	Sectors     []string `json:"sectors"`
 	InScope     bool     `json:"in_scope"`
+	// lib only, from `jsmin vulns` (OSV); display only, never in attrs or rank
+	Vulns          []Vuln   `json:"vulns,omitempty"`
+	VulnsUnchecked []string `json:"vulns_unchecked,omitempty"` // versions not looked up yet
 }
 
 type rootInfo struct {
@@ -449,7 +452,7 @@ func (s *Store) Entities() ([]Entity, error) {
 			}
 			e.Roles = model.Union(e.Roles, r.roles)
 			e.Sectors = model.Union(e.Sectors, r.sectors)
-			if f.Kind == model.Endpoint && slices.Contains(f.Sources, "observed") {
+			if (f.Kind == model.Endpoint || f.Kind == model.GraphQLOp) && slices.Contains(f.Sources, "observed") {
 				e.Called = model.Union(e.Called, r.roles)
 			}
 		}
@@ -488,6 +491,7 @@ func (s *Store) Entities() ([]Entity, error) {
 		}
 		return a.Key() < b.Key()
 	})
+	attachVulns(out)
 	return out, nil
 }
 

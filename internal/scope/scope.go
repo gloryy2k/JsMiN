@@ -1,6 +1,7 @@
 // Package scope is the only way jsmin reaches the network (CLAUDE.md invariant #1–2).
 // Every request, and every redirect hop, is checked by Allowed in the transport, before
 // any connection is made. Only GET/HEAD of static client files on in-scope hosts pass.
+// The one other address is OSVQuery (LookupClient), for `jsmin vulns`.
 package scope
 
 import (
@@ -56,13 +57,38 @@ func Static(p string) bool {
 	return false
 }
 
+// OSVQuery is the one address outside a project's scope jsmin may reach (CLAUDE.md §2 #1):
+// `jsmin vulns` POSTs a package name and version there, nothing about the target.
+const OSVQuery = "https://api.osv.dev/v1/query"
+
+// LookupAllowed: only POST to exactly OSVQuery (no other path, no query string, no redirect elsewhere).
+func LookupAllowed(method string, u *url.URL) error {
+	if method != http.MethodPost || u.User != nil || u.String() != OSVQuery {
+		return fmt.Errorf("%w: %s %s: only POST %s", ErrBlocked, method, u.Redacted(), OSVQuery)
+	}
+	return nil
+}
+
+// LookupClient asks OSV and nothing else. No proxy (it is not traffic of the target), no cookies.
+func LookupClient() *http.Client {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.Proxy = nil
+	return &http.Client{
+		Transport: guard{LookupAllowed, t},
+		Timeout:   30 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			return LookupAllowed(req.Method, req.URL)
+		},
+	}
+}
+
 type guard struct {
-	scope []string
+	check func(method string, u *url.URL) error
 	next  http.RoundTripper
 }
 
 func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
-	if err := Allowed(g.scope, r.Method, r.URL); err != nil {
+	if err := g.check(r.Method, r.URL); err != nil {
 		return nil, err
 	}
 	return g.next.RoundTrip(r)
@@ -81,7 +107,7 @@ func Client(scope []string, proxy string) (*http.Client, error) {
 		t.Proxy = http.ProxyURL(pu)
 	}
 	return &http.Client{
-		Transport: guard{scope, t},
+		Transport: guard{func(m string, u *url.URL) error { return Allowed(scope, m, u) }, t},
 		Timeout:   30 * time.Second,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 5 {

@@ -14,7 +14,7 @@ const (
 
 // AnalyzerVersion: bump when extraction changes; findings are recomputed from assets.
 // A var only so tests can simulate an upgrade.
-var AnalyzerVersion = "a14"
+var AnalyzerVersion = "a15"
 
 type Kind string
 
@@ -25,6 +25,8 @@ const (
 	Route    Kind = "route"
 	Lib      Kind = "lib"
 	Host     Kind = "host"
+	// GraphQLOp: "<query|mutation|subscription> <Name>"; attrs variables, root_fields.
+	GraphQLOp Kind = "graphql_op"
 )
 
 // Evidence points at real bytes: content(Asset)[Offset:Offset+Length] starts with Snippet.

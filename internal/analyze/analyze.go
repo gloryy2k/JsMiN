@@ -28,7 +28,7 @@ type Derived struct {
 
 const maxEvidencePerMatch = 3
 
-// Asset analyzes one asset of the given kind (js | json | html | map | request | java | xml | maskscan).
+// Asset analyzes one asset of the given kind (js | json | html | map | request | java | xml | maskscan | apkmeta).
 func Asset(kind, hash string, body []byte) ([]model.Finding, []Derived) {
 	var fs []model.Finding
 	var ds []Derived
@@ -37,7 +37,7 @@ func Asset(kind, hash string, body []byte) ([]model.Finding, []Derived) {
 		fs = js(hash, body)
 	case "html":
 		ds = inlineScripts(body)
-		fs = htmlAttrs(hash, body)
+		fs = append(htmlAttrs(hash, body), patternSecrets(hash, body, "pattern", "pattern:secret", map[string]bool{})...)
 	case "map":
 		fs, ds = mapLibs(hash, body), sourcemap(body)
 	case "request":
@@ -46,6 +46,8 @@ func Asset(kind, hash string, body []byte) ([]model.Finding, []Derived) {
 		fs = javaLike(hash, body)
 	case "maskscan":
 		fs = maskHosts(hash, body)
+	case "apkmeta":
+		fs = apkLibs(hash, body)
 	}
 	return dedupe(fs), ds
 }
@@ -230,6 +232,7 @@ func js(hash string, body []byte) []model.Finding {
 		}
 		fs = append(fs, urlSecrets(hash, body, raw)...)
 	}
+	have := map[string]bool{} // secret values found, so the pattern table does not add them again
 	for _, s := range a.GetSecrets() {
 		val := secretValue(s.Data)
 		if len(val) < 8 {
@@ -246,6 +249,7 @@ func js(hash string, body []byte) []model.Finding {
 		if public {
 			conf, intr = 0.5, 0.2
 		}
+		have[val] = true
 		sum := sha256.Sum256([]byte(val))
 		fs = append(fs, model.Finding{
 			Kind: model.Secret, Identity: kind + ":" + hex.EncodeToString(sum[:])[:12],
@@ -254,6 +258,8 @@ func js(hash string, body []byte) []model.Finding {
 			Evidence:     evs, Sources: []string{"jsluice"}, Confidence: conf, Interest: intr,
 		})
 	}
+	fs = append(fs, patternSecrets(hash, body, "pattern", "pattern:secret", have)...)
+	fs = append(fs, graphqlOps(hash, body, "graphql", 0.6)...)
 	fs = append(append(fs, routes(a, hash, body)...), libs(hash, body)...)
 	return withWeak(fs, append(weakStrings(a, hash, body), weakSecrets(hash, body)...))
 }
@@ -394,7 +400,7 @@ func observed(hash string, req []byte) []model.Finding {
 	if h := hostFinding(origin, evs, 0.9); h != nil {
 		fs = append(fs, *h)
 	}
-	return fs
+	return append(fs, graphqlOps(hash, req, "observed", 0.9)...) // the operation the app really sent
 }
 
 // bodyFields: the field names of a JSON, form or multipart body, each with evidence on the name

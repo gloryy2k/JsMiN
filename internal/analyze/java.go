@@ -1,8 +1,6 @@
 package analyze
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"path"
 	"regexp"
@@ -22,20 +20,6 @@ var (
 	// Not the app's attack surface: XML namespaces, specs, store links.
 	reNoiseHost = regexp.MustCompile(`(^|\.)(schemas\.android\.com|w3\.org|apache\.org|xml\.org|ns\.adobe\.com|play\.google\.com|android\.com|example\.com|jetbrains\.com|kotlinlang\.org|github\.com|developer\.android\.com)$`)
 )
-
-type secretPattern struct {
-	kind   string
-	re     *regexp.Regexp
-	public bool // ships to clients by design (Google API keys)
-}
-
-var javaSecrets = []secretPattern{
-	{"awsaccesskey", regexp.MustCompile(`\b(AKIA|ASIA)[0-9A-Z]{16}\b`), false},
-	{"gcpkey", regexp.MustCompile(`\bAIza[0-9A-Za-z_\-]{35}\b`), true},
-	{"stripesecret", regexp.MustCompile(`\bsk_live_[0-9A-Za-z]{16,}\b`), false},
-	{"githubtoken", regexp.MustCompile(`\bgh[pousr]_[0-9A-Za-z]{36}\b`), false},
-	{"slacktoken", regexp.MustCompile(`\bxox[baprs]-[0-9A-Za-z\-]{10,}\b`), false},
-}
 
 func javaLike(hash string, body []byte) []model.Finding {
 	var fs []model.Finding
@@ -104,23 +88,7 @@ func javaLike(hash string, body []byte) []model.Finding {
 		}
 		add("", string(body[s:e]), "jadx:literal", s, e, 0.4, nil)
 	}
-	for _, sp := range javaSecrets {
-		for _, m := range sp.re.FindAllIndex(body, maxEvidencePerMatch) {
-			val := string(body[m[0]:m[1]])
-			conf, intr := 0.8, 0.8
-			if sp.public {
-				conf, intr = 0.5, 0.2
-			}
-			sum := sha256.Sum256([]byte(val))
-			fs = append(fs, model.Finding{
-				Kind: model.Secret, Identity: sp.kind + ":" + hex.EncodeToString(sum[:])[:12],
-				Attrs:    map[string]any{"prefix": val[:min(6, len(val))], "is_public_by_design": sp.public},
-				Evidence: []model.Evidence{model.NewEvidence(hash, body, m[0], m[1]-m[0], "jadx:secret")},
-				Sources:  []string{"jadx"}, Confidence: conf, Interest: intr,
-			})
-		}
-	}
-	return fs
+	return append(fs, patternSecrets(hash, body, "jadx", "jadx:secret", map[string]bool{})...)
 }
 
 // maskHosts: the hosts `mask scan` found, each pointed at where it sits in MASK's JSON.

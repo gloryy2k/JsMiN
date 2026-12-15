@@ -82,3 +82,36 @@ func TestMatchHost(t *testing.T) {
 		}
 	}
 }
+
+type rtFunc func(*http.Request) (*http.Response, error)
+
+func (f rtFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// §2 #1: the lookup client reaches POST OSVQuery and nothing else, target hosts included.
+func TestLookupOnlyOSV(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
+	defer srv.Close()
+	c := LookupClient()
+	for _, r := range [][2]string{{"POST", srv.URL + "/v1/query"}, {"GET", OSVQuery}, {"POST", OSVQuery + "?x=1"},
+		{"POST", "https://api.osv.dev/v1/vulns/GHSA-x"}, {"POST", "http://api.osv.dev/v1/query"}, {"POST", "https://u:p@api.osv.dev/v1/query"}} {
+		req, _ := http.NewRequest(r[0], r[1], strings.NewReader("{}"))
+		if resp, err := c.Do(req); !errors.Is(err, ErrBlocked) {
+			if resp != nil {
+				resp.Body.Close()
+			}
+			t.Errorf("%s %s: want blocked, got %v", r[0], r[1], err)
+		}
+	}
+	if hits.Load() != 0 {
+		t.Fatal("a blocked lookup reached a server")
+	}
+	// The allowed request goes through the guard to the transport (faked: no network in tests).
+	sent := 0
+	g := guard{LookupAllowed, rtFunc(func(r *http.Request) (*http.Response, error) { sent++; return nil, errors.New("faked") })}
+	req, _ := http.NewRequest("POST", OSVQuery, strings.NewReader("{}"))
+	g.RoundTrip(req)
+	if sent != 1 {
+		t.Error("POST OSVQuery must pass the guard")
+	}
+}

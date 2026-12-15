@@ -43,6 +43,11 @@ th{background:#f6f6f7;position:sticky;top:0}td.id{font-family:ui-monospace,Conso
 <h2>Endpoint đáng xem ({{len .Endpoints}})</h2>{{template "rows" .Endpoints}}
 <h2>Secret ({{len .Secrets}})</h2>{{template "rows" .Secrets}}
 <h2>Host ({{len .Hosts}})</h2>{{template "rows" .Hosts}}
+<h2>Thư viện có advisory đã biết ({{len .Vulnerable}})</h2>
+<p class="meta">Theo OSV, tra bằng <code>jsmin vulns</code> từ tên + version thư viện đoán trong bundle; version đoán sai thì kết quả sai.</p>
+<table><tr><th>lib</th><th>version</th><th>advisory</th><th>severity</th><th>đã vá ở</th><th>tóm tắt</th></tr>
+{{range .Vulnerable}}{{$lib := .Identity}}{{range .Vulns}}<tr><td>{{$lib}}</td><td>{{.Version}}</td><td class="id">{{.ID}}{{range .Aliases}}<br>{{.}}{{end}}</td><td>{{.Severity}}</td><td>{{range .Fixed}}{{.}} {{end}}</td><td>{{.Summary}}</td></tr>{{end}}
+{{else}}<tr><td colspan="6">không có (hoặc chưa chạy <code>jsmin vulns</code>)</td></tr>{{end}}</table>
 </body></html>
 `))
 
@@ -77,7 +82,7 @@ func writeReport(st *store.Store, es []store.Entity, path string) error {
 		N    int
 	}
 	var counts []kc
-	for _, k := range []model.Kind{model.Endpoint, model.Param, model.Secret, model.Host, model.Route, model.Lib} {
+	for _, k := range []model.Kind{model.Endpoint, model.Param, model.Secret, model.Host, model.Route, model.Lib, model.GraphQLOp} {
 		counts = append(counts, kc{k, count[k]})
 	}
 	top := func(ok func(store.Entity) bool, n int) []store.Entity {
@@ -98,8 +103,9 @@ func writeReport(st *store.Store, es []store.Entity, path string) error {
 			return len(allRoles) > 1 && e.Kind != model.Param &&
 				(len(e.Roles) < len(allRoles) || (len(e.Called) > 0 && len(e.Called) < len(allRoles)))
 		}, 200),
-		"Endpoints": top(func(e store.Entity) bool { return e.Kind == model.Endpoint }, 200),
-		"Secrets":   top(func(e store.Entity) bool { return e.Kind == model.Secret }, 200),
-		"Hosts":     top(func(e store.Entity) bool { return e.Kind == model.Host }, 200),
+		"Endpoints":  top(func(e store.Entity) bool { return e.Kind == model.Endpoint }, 200),
+		"Secrets":    top(func(e store.Entity) bool { return e.Kind == model.Secret }, 200),
+		"Hosts":      top(func(e store.Entity) bool { return e.Kind == model.Host }, 200),
+		"Vulnerable": top(func(e store.Entity) bool { return len(e.Vulns) > 0 }, 200),
 	})
 }

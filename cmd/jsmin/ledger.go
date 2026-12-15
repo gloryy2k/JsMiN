@@ -175,6 +175,7 @@ func show(w io.Writer, o ledgerOpts, es []store.Entity, title string) (any, int,
 			if len(e.Called) > 0 {
 				line += fmt.Sprintf(" called=%v", e.Called)
 			}
+			line += vulnNote(e)
 			if e.PrevAttrs != nil && e.ChangedAt != 0 {
 				line += fmt.Sprintf("  was %v", e.PrevAttrs)
 			}

@@ -32,9 +32,14 @@ RN/Cordova/WebView bundle trong APK → đổ thẳng vào JS analyzer chung.
    Ngoại lệ duy nhất, từ P6, opt-in theo lệnh: `fetch` — chỉ GET/HEAD tài nguyên tĩnh
    (`.js`, `.map`, manifest) trên host in-scope, không param tự chế. KHÔNG BAO GIỜ: method
    khác GET/HEAD, gọi API, fuzz, OSINT bên thứ ba (gau, wayback…).
+   Ngoại lệ thứ hai (2026-12-15, Glory chốt), KHÔNG chạm target: `jsmin vulns` — opt-in
+   `--plan`/`--yes`, chỉ `POST https://api.osv.dev/v1/query` (đúng URL đó, hằng số trong code),
+   body chỉ gồm tên gói npm + version của lib; không gửi host/URL/hash/nội dung gì của target.
 2. **Scope là CODE.** Project khai host in-scope (`jsmin init --scope`). Lúc nạp: asset
    ngoài scope chỉ lưu metadata, không lưu body. Từ P6: tool có **đúng một** HTTP client,
    mọi request (kể cả từng hop redirect) qua `scope.Allowed(url)` trước khi ra mạng.
+   Client tra OSV (`scope.LookupClient`) cũng ở `internal/scope`, guard riêng `LookupAllowed`
+   (POST đúng `OSVQuery`, không proxy, không cookie), tách khỏi scope project.
 3. **Evidence-required, kiểm bằng code.** Finding phải có ≥1 evidence với
    `content(asset)[offset:offset+length] == snippet`. Validator chạy khi ghi; sai → loại.
 4. **AI không bao giờ là actor.** Tool **không có AI stage** (bỏ hẳn, không phải hoãn).
@@ -143,6 +148,7 @@ type Triage struct { Kind, Identity, Status, Note string; UpdatedAt int64 } // n
 | route | path route client-side chuẩn hoá (`/admin/users/{}`) | `framework` | guard/role suy ra |
 | lib | tên (`lodash`) | `versions` (set) | CVE |
 | host | hostname lowercase, bỏ default port (`staging-api.x.com`) — lấy từ mọi URL đã trích | `in_scope`, `category` (inscope/internal/staging/cloud_bucket/thirdparty) | schemes, số URL trỏ tới |
+| graphql_op (a15) | `<query\|mutation\|subscription> <Tên>` (`mutation DeleteUser`) — không kèm endpoint; op ẩn danh bỏ | `variables` (set, bỏ `$`), `root_fields` (set, alias → tên field thật) | — |
 
 ### Chuẩn hoá path — bắt buộc golden test (`testdata/normalize/*.json`) trước khi code
 
@@ -234,7 +240,7 @@ evidence) · `get_slice(asset, offset, len ≤ 2 KB)` · `whats_new(since)` ·
 7 tool, trả giá trị thô (bỏ che + bỏ `get_secret_value` từ 2026-12-14, §10).
 Không trả bundle thô; slice bọc rõ là dữ liệu target.
 
-**CLI:** `init` · `import` · `record` · `list` · `new` · `changed` · `stale` · `roles` · `ignore` ·
+**CLI:** `init` · `import` · `record` · `fetch` · `vulns` · `list` · `new` · `changed` · `stale` · `roles` · `ignore` ·
 `report` · `export` · `mcp` · `doctor` · `version`. Mọi lệnh có `--json`; exit code
 0 ok / 1 có kết quả cần người xem / 2 lỗi hoặc partial.
 
@@ -335,7 +341,7 @@ key angular/react thắng `component` (spa). **Kind `lib`** (`analyze/libs.go`, 
 data): `ng-version` (angular), `rendererPackageName:"react-dom"` (react-dom 16–19), anchor
 `@license React` + `version=` gần nhất sau anchor, jQuery, `FA "x"` (fontawesome), banner
 `/*! tên vX.Y.Z`; sourcemap → tên gói `node_modules/…` (version nếu là đường dẫn pnpm). Không
-tra CVE (không có DB offline). interest 0.1. **fetch Next/Vite:** runtime webpack của Next
+tra CVE lúc phân tích (CVE do `jsmin vulns` hỏi OSV riêng, xem 2026-12-15). interest 0.1. **fetch Next/Vite:** runtime webpack của Next
 (`(({id:"tên"})[e]||e)`, public path `/_next/`), `_buildManifest.js`, deps `__vitePreload`
 và `.vite/manifest.json` (nếu đã nạp) → ứng viên. **Method qua biến cục bộ**
 (`const e=og+sg.LOGIN; fetch(e,{method:"POST"})`, `x.post(e)`): khai báo gần nhất trước lời
@@ -536,6 +542,40 @@ strong — identity của entity cũ không đổi). Entity chỉ có `weak` →
 crAPI 0.746 (weak 157/38 endpoint). lab-juice: +156 endpoint, 47 host, 0 secret weak (ẩn); `changed` không thêm gì do a14.
 Skill `js-analyze` thêm bước 4b săn bỏ sót + thẻ đề xuất rule `[R<n>]` (chỉ đề xuất, Glory duyệt).
 
+**Analyzer `a15` (2026-12-15, Glory "còn gì làm tiếp, cứ làm hết"):** (1) **Secret theo tiền tố là rule strong**
+(`analyze/secrets.go`, bảng dữ liệu dùng chung JS + Android, nguồn `pattern`/`jadx`): AWS, Google (public), Stripe
+`sk_/rk_live` + `_test` (interest 0.5) + `pk_` (public), GitHub `gh*_`/`github_pat_`, GitLab `glpat-`, npm, Slack token +
+webhook, Sentry DSN (public), Mapbox `sk.`/`pk.` (public), SendGrid, Mailgun, Google OAuth `GOCSPX-`, OpenAI, Anthropic,
+Telegram bot, Shopify, Azure `AccountKey=`, khối private key. Giá trị jsluice đã bắt không thêm lần nữa; tên kind cũ của
+Android giữ nguyên (identity). Weak còn JWT + biến tên kiểu secret. (2) **Kind `graphql_op`** (`analyze/graphql.go`): đầu
+op trong mọi văn bản (chuỗi JS còn `\n` escape, body JSON app gửi — nguồn `observed`, AST Apollo đã biên dịch
+`operation:"query",name:{kind:"Name",value:…}`), kiểm hình dạng `(…$v…) @dir {selection}` rồi mới nhận (văn xuôi "mutation
+testing (" bị loại); interest như endpoint (mutation = ghi); `called_by` như endpoint (role-diff "chỉ role cao gửi
+mutation này"). Shortcut: persisted query (chỉ hash + operationName) và GET
+`?query=` mã hoá URL chưa đọc. CLI/MCP/report/dashboard (màn GraphQL) + thẻ phân tích `[n] graphql_op <identity>`. (3) UI
+tiếng Việt: chi tiết màn Tools check + lỗi lõi thường gặp.
+
+**`jsmin vulns` (2026-12-15, Glory chốt: "không tải về, chỉ lấy thông tin"; không đổi analyzer):** tra advisory cho
+`lib` qua OSV. `--plan` liệt kê `gói@version` sẽ hỏi (không gửi gì, exit 1 nếu có); `--yes` hỏi lần lượt; `--refresh` hỏi
+lại cả cái đã hỏi. Tên gói: tên lib, trừ bảng đổi nhỏ (`angular` → `@angular/core`, `vue.js` → `vue`); `fontawesome` và tên
+không hợp lệ npm, lib không version → `skipped`. Kết quả cache CHUNG mọi project ở `~/.jsmin/osv-cache.json` (cùng cặp không
+hỏi lại; tra lỗi → `partial`, cặp đó vẫn "chưa kiểm"). Gắn vào entity lúc đọc (`store.Entities` → `vulns` nặng nhất trước,
+kèm version; `vulns_unchecked`) — **chỉ hiển thị**: không vào attrs/rank/ledger (`changed` không đổi). Hiện ở CLI
+(`vulns=N CVE-…@ver`), MCP (`list_entities` đếm, `get_entity` đủ), report (bảng "Thư viện có advisory"), dashboard (cột
+Advisories + nút "Check advisories" 2 bước + danh sách trong panel, link osv.dev). Test `TestVulns` (giả OSV) +
+`TestLookupOnlyOSV` (chặn host/method/path/scheme/user khác), mutation check 10/10. Đã hỏi thật một lần trên project nháp:
+`jquery 1.12.4` → 4 CVE (2015-9251, 2019-11358, 2020-11022, 2020-11023).
+Cùng ngày (Glory "làm nốt"): (1) **version đã vá** — `fixed` của mọi range thuộc đúng gói/ecosystem (shortcut: liệt kê hết,
+chưa chọn bản đầu tiên sau version tìm thấy — cần so version theo từng ecosystem); hiện ở panel dashboard + report.
+(2) **Thư viện Android → Maven:** `import .apk` gom các tệp version Gradle đóng vào APK — `META-INF/<group>_<artifact>.version`
+(AndroidX, Material…; group phải có dấu `.`, nội dung phải là version) và `<client>.properties` ở gốc APK (`play-services-*` →
+`com.google.android.gms`, `firebase-*` → `com.google.firebase`) — thành MỘT asset liệt kê mỗi APK (kind `apkmeta`, URL
+`apk://<tên>/META-INF (library versions)`, mỗi dòng `tên tệp + nội dung` vì tệp version thường trùng nội dung và analyzer
+không thấy tên tệp). Không cần jadx. Lib identity = `group:artifact` → `vulns` hỏi OSV ecosystem `Maven`. Không đổi analyzer
+version (kết quả của asset cũ không đổi; asset `apkmeta` chỉ có từ lần nạp APK sau bản này — APK đã nạp phải nạp lại bản
+mới, cùng tệp thì bị bỏ qua vì idempotent). Test `TestAPKLibVersions`, `TestAPKLibs`, `TestVulnsMaven`, `TestParseOSV` (JSON
+đúng dạng OSV), mutation check 6/6. Chưa thử trên APK thật (máy không có APK nào).
+
 **Test chưa chạy được — làm sau:**
 - ~~`record` role **admin** trên Juice~~ (xong 2026-12-15, xem trên). (2026-12-14 đã validate
   anon+customer: project `lab-juice` @127.0.0.1:3000 Juice v20.5.0 — record bắt 118 endpoint,
@@ -552,7 +592,7 @@ Skill `js-analyze` thêm bước 4b săn bỏ sót + thẻ đề xuất rule `[R
 
 ## 8. v1 cố tình KHÔNG làm
 katana · gau/OSINT · headless tự crawl/click-nav · webcrack/beautify/deobf · TUI ·
-AI enrich stage (bỏ hẳn) · kind `graphql_op` (sau P2) · MobSF · Flutter/native deep RE · Hermes bytecode RN (chỉ bundle JS
+AI enrich stage (bỏ hẳn) · MobSF · Flutter/native deep RE · Hermes bytecode RN (chỉ bundle JS
 thường) · taint tĩnh · web app nhiều người dùng · non-root mobile · verify/probe target
 · mã hoá secret at-rest (tool personal, lưu cục bộ ngoài repo — từ khi lưu thô header/body, thư mục
 project chứa credential sống: không để trong thư mục đồng bộ cloud/backup ngoài máy) · extension Burp
@@ -706,6 +746,14 @@ nhấp đúp về 640px, nhớ trong localStorage).
   evidence (invariant #3), bản trùng của cái đã bắt được, tệp tĩnh. Benchmark gác view mặc định; recall có tính `weak`
   chỉ in thêm.
 
-**Còn mở — agent phải HỎI, không tự đoán:** (chưa có)
+**Agent tự chọn 2026-12-15 (Glory bảo "cứ làm hết", chờ xác nhận):** identity `graphql_op` = `<loại> <Tên>`, không kèm
+endpoint (một app thường một /graphql; kèm endpoint thì op đổi host sẽ thành mục mới); op ẩn danh bỏ (không có gì ổn
+định để theo dõi). Đổi được nếu Glory muốn khác.
+
+**Đã chốt 2026-12-15 (tra CVE lib, Glory):** không chép CSDL vào repo, không tải CSDL về máy — hỏi trực tiếp OSV
+(`api.osv.dev`), chỉ gửi tên gói + version, opt-in `--plan`/`--yes`, cache kết quả. Là ngoại lệ thứ hai của §2 #1/#2
+(không chạm target). Agent đã nêu trước khi Glory chốt: OSV thấy được tổ hợp thư viện của target + IP máy.
+
+**Còn mở — agent phải HỎI, không tự đoán:** (chưa có).
 
 Gặp điểm thiết kế mới chưa có trong file này → HỎI Glory, rồi ghi quyết định vào đây.

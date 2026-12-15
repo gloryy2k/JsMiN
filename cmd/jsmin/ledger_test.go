@@ -314,3 +314,29 @@ func TestWeakHidden(t *testing.T) {
 		t.Error("new: weak hidden by default")
 	}
 }
+
+// graphql_op: the same operation from code and from a request the app sent is one entity.
+func TestGraphQLOpEntity(t *testing.T) {
+	t.Setenv("JSMIN_HOME", t.TempDir())
+	jsmin(t, "init", "p", "--scope", "app.x.com")
+	har := map[string]any{"log": map[string]any{"entries": []any{
+		map[string]any{"startedDateTime": "2026-12-01T10:00:00.000Z",
+			"request":  map[string]any{"method": "GET", "url": "https://app.x.com/main.js", "headers": []any{}},
+			"response": map[string]any{"status": 200, "content": map[string]any{"mimeType": "application/javascript", "text": `const M="mutation DeleteUser($id:ID!){deleteUser(id:$id){ok}}";`}}},
+		map[string]any{"startedDateTime": "2026-12-01T10:00:01.000Z",
+			"request": map[string]any{"method": "POST", "url": "https://app.x.com/graphql",
+				"headers":  []any{map[string]any{"name": "Content-Type", "value": "application/json"}},
+				"postData": map[string]any{"mimeType": "application/json", "text": `{"query":"mutation DeleteUser($id: ID!) { deleteUser(id: $id) { ok } }"}`}},
+			"response": map[string]any{"status": 200, "content": map[string]any{"mimeType": "application/json", "text": `{"data":{}}`}}},
+	}}}
+	b, _ := json.Marshal(har)
+	hp := filepath.Join(t.TempDir(), "g.har")
+	os.WriteFile(hp, b, 0o600)
+	jsmin(t, "import", hp, "--project", "p", "--role", "admin")
+	l, _ := jsmin(t, "list", "--project", "p", "--kind", "graphql_op")
+	got := ids(t, l)
+	e := got["graphql_op mutation DeleteUser"]
+	if len(got) != 1 || e == nil || fmt.Sprint(e["sources"]) != "[graphql observed]" || fmt.Sprint(e["called_by"]) != "[admin]" {
+		t.Fatalf("one entity from code and traffic: %v %v", keys(got), e)
+	}
+}

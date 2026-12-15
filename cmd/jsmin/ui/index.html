@@ -18,6 +18,7 @@
   <symbol id="i-secret" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M17 5l2 2M15 7l2 2"/></symbol>
   <symbol id="i-host" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
   <symbol id="i-lib" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></symbol>
+  <symbol id="i-graphql" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 3L4 16.5h16z"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
   <symbol id="i-activity" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a1 1 0 011-1h5l2 2h9a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1z"/></symbol>
@@ -53,6 +54,7 @@
   <button class="item" data-v="secrets"><svg class="i"><use href="#i-secret"/></svg>Secrets<span class="n" data-count="secret"></span></button>
   <button class="item" data-v="hosts"><svg class="i"><use href="#i-host"/></svg>Hosts<span class="n" data-count="host"></span></button>
   <button class="item" data-v="libs"><svg class="i"><use href="#i-lib"/></svg>Libraries<span class="n" data-count="lib"></span></button>
+  <button class="item" data-v="graphql"><svg class="i"><use href="#i-graphql"/></svg>GraphQL<span class="n" data-count="graphql_op"></span></button>
   <h4>Explore</h4>
   <button class="item" data-v="analysis"><svg class="i"><use href="#i-agent"/></svg>Agent analysis<span class="n" data-count="analysis"></span></button>
   <button class="item" data-v="search"><svg class="i"><use href="#i-search"/></svg>Search code</button>
@@ -147,6 +149,19 @@
     <div class="err" id="fet-err" hidden></div>
   </div>
   <footer><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="dofetch" value="ok" disabled>Download</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-vulns" aria-labelledby="vul-h">
+  <form method="dialog" id="f-vulns">
+  <header><h2 id="vul-h"><svg class="i"><use href="#i-lib"/></svg>Check advisories</h2><p>Asks OSV (api.osv.dev) which advisories it knows for each library version found. Only the package name and version are sent.</p></header>
+  <div class="body">
+    <div class="info" id="vulnsinfo">Reading the plan…</div>
+    <div class="planlist" id="vplanlist" hidden><table><thead><tr><th>Package</th><th>Version</th></tr></thead><tbody id="vplanrows"></tbody></table></div>
+    <label class="check"><input type="checkbox" id="vagain"> Ask again about versions already checked</label>
+    <div class="err" id="vul-err" hidden></div>
+  </div>
+  <footer><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="dovulns" value="ok" disabled>Ask OSV</button></footer>
   </form>
 </dialog>
 

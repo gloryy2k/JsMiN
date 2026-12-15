@@ -61,14 +61,17 @@ func TestWeakCandidates(t *testing.T) {
 	if f := find(fs, model.Endpoint, "/api/strong"); f == nil || slices.Contains(f.Sources, weakSource) {
 		t.Error("a strong finding must not be shadowed by its weak copy")
 	}
-	sec := 0
 	for k := range weak {
-		if strings.HasPrefix(k, "secret stripe_key:") {
-			sec++
+		if strings.Contains(k, "stripe") {
+			t.Errorf("a known prefix is a strong rule, not weak: %s", k)
 		}
 	}
-	if sec != 1 {
-		t.Errorf("weak stripe key: %v", weak)
+	strong := false
+	for _, f := range fs {
+		strong = strong || (f.Kind == model.Secret && strings.HasPrefix(f.Identity, "stripesecret:") && f.Sources[0] == "pattern")
+	}
+	if !strong {
+		t.Error("stripe key from the pattern table")
 	}
 	named := 0
 	for k := range weak {

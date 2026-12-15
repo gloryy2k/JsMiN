@@ -174,10 +174,10 @@ function attrDiff(prev, cur) {
   }
   return out;
 }
-const ATTR_NAMES = { methods: T("methods"), params: T("parameters"), content_types: T("body types"), versions: T("versions"), location: T("location"), framework: T("framework"), category: T("category") };
-const KIND_LABEL = { endpoint: "Endpoint", param: T("Parameter"), route: T("Client route"), secret: "Secret", host: "Host", lib: T("Library") };
-const KIND_ICON = { endpoint: "i-endpoint", param: "i-param", route: "i-route", secret: "i-secret", host: "i-host", lib: "i-lib" };
-const VIEW_OF_KIND = { endpoint: "endpoints", param: "params", route: "routes", secret: "secrets", host: "hosts", lib: "libs" };
+const ATTR_NAMES = { methods: T("methods"), params: T("parameters"), content_types: T("body types"), versions: T("versions"), location: T("location"), framework: T("framework"), category: T("category"), root_fields: T("root fields"), variables: T("variables") };
+const KIND_LABEL = { endpoint: "Endpoint", param: T("Parameter"), route: T("Client route"), secret: "Secret", host: "Host", lib: T("Library"), graphql_op: T("GraphQL operation") };
+const KIND_ICON = { endpoint: "i-endpoint", param: "i-param", route: "i-route", secret: "i-secret", host: "i-host", lib: "i-lib", graphql_op: "i-graphql" };
+const VIEW_OF_KIND = { endpoint: "endpoints", param: "params", route: "routes", secret: "secrets", host: "hosts", lib: "libs", graphql_op: "graphql" };
 
 function describeImport(im) {
   const info = im.info || {};
@@ -260,7 +260,7 @@ function applyData(d) {
   $("#scopechip").hidden = false;
   $("#scopetext").textContent = d.scope.join(", ");
   $("#navfoot").replaceChildren(T("Local only, {h}", { h: location.host }), h("br"), "analyzer " + d.analyzer);
-  for (const k of ["endpoint", "param", "route", "secret", "host", "lib"]) {
+  for (const k of ["endpoint", "param", "route", "secret", "host", "lib", "graphql_op"]) {
     const vis = S.ents.filter(e => e.kind === k && (k === "host" || shown(e)));
     setCount(k, vis.length, vis.filter(e => shown(e) && isNew(e)).length);
   }
@@ -294,7 +294,7 @@ async function loadAnalysis() {
     }
     A.loaded = true;
     setCount("analysis", d.files.length || undefined);
-    if (["analysis", "endpoints", "params", "routes", "secrets", "hosts", "libs"].includes(S.view)) render();
+    if (["analysis", "endpoints", "params", "routes", "secrets", "hosts", "libs", "graphql"].includes(S.view)) render();
     if (S.drawer) refreshDrawer();
   } catch { /* analysis is optional */ }
 }
@@ -314,7 +314,7 @@ async function loadPlan() {
 }
 
 // ---------- navigation ----------
-const TITLES = { overview: "Overview", endpoints: "Endpoints", params: "Parameters", routes: "Client routes", secrets: "Secrets", hosts: "Hosts", libs: "Libraries", analysis: "Agent analysis", search: "Search code", activity: "Imports & jobs", projects: "All projects", doctor: "Tools check" };
+const TITLES = { overview: "Overview", endpoints: "Endpoints", params: "Parameters", routes: "Client routes", secrets: "Secrets", hosts: "Hosts", libs: "Libraries", graphql: "GraphQL operations", analysis: "Agent analysis", search: "Search code", activity: "Imports & jobs", projects: "All projects", doctor: "Tools check" };
 const GLOBAL_VIEWS = new Set(["projects", "doctor"]);
 
 function show(v, opts = {}) {
@@ -352,7 +352,7 @@ function render() {
   if (noProject) node = viewProjects();
   else if (!GLOBAL_VIEWS.has(v) && !S.data) node = h("div", { class: "loading", text: T("Reading the project…") });
   else node = ({ overview: viewOverview, endpoints: viewEndpoints, params: () => viewKind("param"), routes: () => viewKind("route"),
-    secrets: () => viewKind("secret"), hosts: () => viewKind("host"), libs: () => viewKind("lib"), analysis: viewAnalysis,
+    secrets: () => viewKind("secret"), hosts: () => viewKind("host"), libs: () => viewKind("lib"), graphql: () => viewKind("graphql_op"), analysis: viewAnalysis,
     search: viewSearch, activity: viewActivity, projects: viewProjects, doctor: viewDoctor })[v]();
   main.replaceChildren(node);
 }
@@ -445,7 +445,7 @@ function viewOverview() {
     sv("text", { x, y: 136, "text-anchor": "middle", fill: "var(--ink-2)", "font-size": 11.5 }, shortImport(im));
     sv("text", { x, y: 151, "text-anchor": "middle", fill: "var(--ink-3)", "font-size": 11.5 }, dayLabel(im.at));
   });
-  const kinds = ["endpoint", "param", "route", "host", "secret", "lib"].map(k => {
+  const kinds = ["endpoint", "param", "route", "host", "secret", "lib", "graphql_op"].map(k => {
     const all = S.ents.filter(e => e.kind === k && (k === "host" || shown(e)));
     return [k, all.length, all.filter(e => shown(e) && isNew(e)).length];
   });
@@ -672,7 +672,8 @@ const KIND_VIEW = {
   route: { title: T("Client routes"), lede: T("Pages the front-end router knows, including ones no menu links to. A guard is what the client checks before opening the page; the server may not check the same.") },
   secret: { title: "Secrets", lede: T("Keys, tokens and credentials found in code and URLs, shown as found. Keys meant to ship to every browser are marked public by design.") },
   host: { title: "Hosts", lede: T("Every host named in code or traffic. Staging, internal and storage hosts are often less protected than the main app.") },
-  lib: { title: T("Libraries"), lede: T("Front-end libraries recognised from build banners and source maps. Check versions against advisories yourself: jsmin has no offline vulnerability data.") },
+  lib: { title: T("Libraries"), lede: T("Libraries recognised from build banners and source maps, and from the version files Gradle packs into an APK. Check advisories asks OSV about each version; a version guessed wrong gives wrong advisories.") },
+  graphql_op: { title: T("GraphQL operations"), lede: T("Named queries and mutations from client code and from requests the app sent. Behind one /graphql endpoint these are the real attack surface: mutations change data, and the root fields name the resolvers to test for authorization.") },
 };
 function guardOf(e) {
   const s = e.first_evidence ? e.first_evidence.snippet : "";
@@ -688,7 +689,7 @@ function viewKind(kind) {
   const base = all.filter(e => V.ignored || !e.hidden);
   const ok = e => (V.seg === "all" || (V.seg === "new" && isNew(e)) || (V.seg === "changed" && isChanged(e)) || (V.seg === "role" && roleOnly(e))) && (!V.q || e.identity.toLowerCase().includes(V.q.toLowerCase()));
   const sec = section(meta.title, meta.lede);
-  if (!all.length) { sec.append(h("div", { class: "panel empty" }, h("h2", { text: T("No {k} yet", { k: meta.title.toLowerCase() }) }), h("p", { text: S.ents.length ? T("Nothing collected so far names one. Record more of the app or download the files its code names (Fetch).") : T("Import or record something first.") }))); return sec; }
+  if (!all.length) { sec.append(h("div", { class: "panel empty" }, h("h2", { text: T("No {k} yet", { k: meta.title.toLowerCase().replace("graphql", "GraphQL") }) }), h("p", { text: S.ents.length ? T("Nothing collected so far names one. Record more of the app or download the files its code names (Fetch).") : T("Import or record something first.") }))); return sec; }
   const counts = { all: base.length, new: base.filter(isNew).length, changed: base.filter(isChanged).length, role: base.filter(e => roleOnly(e)).length };
   const q = h("input", { value: V.q, placeholder: T("Filter"), "aria-label": T("Filter"), autocomplete: "off" });
   const tbody = h("tbody");
@@ -702,13 +703,41 @@ function viewKind(kind) {
   sec.append(h("div", { class: "tools" },
     h("div", { class: "seg", role: "group", "aria-label": T("Show") }, segs.map(([f, t]) => h("button", { "aria-pressed": String(V.seg === f), onclick: () => { V.seg = f; render(); } }, t, " ", h("span", { class: "c", text: counts[f] })))),
     h("label", { class: "search" }, icon("i-search"), q),
-    h("label", { class: "check" }, h("input", { type: "checkbox", checked: V.ignored, onchange: ev => { V.ignored = ev.target.checked; render(); } }), " " + T("Include ignored and weak"))));
+    h("label", { class: "check" }, h("input", { type: "checkbox", checked: V.ignored, onchange: ev => { V.ignored = ev.target.checked; render(); } }), " " + T("Include ignored and weak")),
+    kind === "lib" ? h("button", { class: "btn", onclick: () => openDialog("dlg-vulns") }, icon("i-lib"), T("Check advisories")) : null));
   const heads = { param: ["", "Name", "Sent in", "Endpoint", "Source", "Seen as", "Interest"], route: ["", "Route", "Framework", "Guard in code", "Loaded as", "First seen"],
-    secret: ["", "Type", "Value", "Found in", "Seen as", ""], host: ["", "Host", "Kind", "In scope", "URLs naming it", "Seen as"], lib: ["", "Library", "Versions", "Recognised by", "Seen as"] }[kind];
+    secret: ["", "Type", "Value", "Found in", "Seen as", ""], host: ["", "Host", "Kind", "In scope", "URLs naming it", "Seen as"], lib: ["", "Library", "Versions", "Advisories", "Recognised by", "Seen as"],
+    graphql_op: ["", "Operation", "Root fields", "Variables", "Source", "Seen as"] }[kind];
   sec.append(h("div", { class: "tablewrap" }, h("table", null, h("thead", null, h("tr", null, heads.map(t => h("th", { class: /URLs/.test(t) ? "num" : "", text: T(t) })))), tbody)),
     h("div", { class: "tfoot" }, h("span", { id: "kshown" }), h("span", { text: T("Click a row for its evidence and history.") })));
   queueMicrotask(fill);
   return sec;
+}
+// Advisories OSV knows for a lib (`jsmin vulns`): data from OSV, not from the target.
+const SEV_CLASS = { CRITICAL: "secret", HIGH: "secret", MODERATE: "changed", MEDIUM: "changed" };
+function vulnCell(e) {
+  const vs = arr(e.vulns);
+  if (vs.length) {
+    const top = vs[0].severity;
+    return h("span", null, h("span", { class: "tag " + (SEV_CLASS[top] || ""), text: plural(vs.length, "advisory", "advisories") }), top ? h("span", { class: "faint", text: " " + top.toLowerCase() }) : "");
+  }
+  if (arr(e.vulns_unchecked).length) return h("span", { class: "muted", text: T("not checked") });
+  return h("span", { class: "muted", text: arr(e.attrs.versions).length ? T("none known") : "" });
+}
+function vulnList(e) {
+  const vs = arr(e.vulns), un = arr(e.vulns_unchecked);
+  const box = h("div", null, h("h2", { text: T("Known advisories") }));
+  if (!vs.length) box.append(h("p", { class: "muted", text: un.length ? T("Not checked yet ({v}). Libraries → Check advisories asks OSV.", { v: un.join(", ") }) : arr(e.attrs.versions).length ? T("OSV knows none for these versions.") : T("No version recognised, so nothing to look up.") }));
+  else {
+    box.append(h("ul", { class: "reasons" }, vs.map(v => h("li", null,
+      h("a", { href: "https://osv.dev/vulnerability/" + encodeURIComponent(v.id), target: "_blank", rel: "noopener noreferrer", text: v.id }),
+      h("span", { class: "faint", text: " " + arr(v.aliases).filter(a => a.startsWith("CVE-")).join(", ") }), // other databases' ids are on osv.dev
+      v.severity ? [" ", h("span", { class: "tag " + (SEV_CLASS[v.severity] || ""), text: v.severity.toLowerCase() })] : "",
+      h("span", { class: "faint", text: " @" + v.version }), arr(v.fixed).length ? h("span", { class: "faint", text: " · " + T("fixed in {v}", { v: arr(v.fixed).join(", ") }) }) : "",
+      v.summary ? h("div", { text: v.summary }) : ""))));
+    if (un.length) box.append(h("p", { class: "muted", text: T("Not checked yet: {v}.", { v: un.join(", ") }) }));
+  }
+  return box;
 }
 function kindRow(kind, e) {
   const td = (...k) => h("td", null, ...k);
@@ -734,12 +763,17 @@ function kindRow(kind, e) {
     const cls = { staging: "changed", internal: "changed", cloud_bucket: "secret", inscope: "new" }[cat];
     cells = [td(h("span", { class: "path", text: e.identity }), ...extra), td(cls ? h("span", { class: "tag " + cls, text: cat.replace(/_/g, " ") }) : h("span", { class: "muted", text: cat.replace(/_/g, " ") || T("other") })),
       h("td", { class: e.in_scope ? "" : "muted", text: e.in_scope ? T("yes") : T("no") }), h("td", { class: "num", text: e.evidence_count }), h("td", { class: "muted", text: arr(e.roles).join(", ") })];
+  } else if (kind === "graphql_op") {
+    const [typ, name] = e.identity.split(" ");
+    cells = [td(h("span", { class: "tag" + (typ === "mutation" ? " changed" : ""), text: typ }), " ", h("b", { class: "path", text: name }), ...extra),
+      h("td", { class: "path", text: arr(e.attrs.root_fields).join(", ") }), h("td", { class: "path dim", text: arr(e.attrs.variables).map(v => "$" + v).join(" ") }),
+      td(srcTags(e)), h("td", { class: "muted", text: arr(e.roles).join(", ") })];
   } else {
     const vs = arr(e.attrs.versions), prev = arr((e.prev_attrs || {}).versions);
     const vNode = h("span");
     vs.forEach((v, i) => vNode.append(i ? " " : "", isChanged(e) && !prev.includes(v) ? h("ins", { text: "+ " + v }) : h("span", { class: "path", text: v })));
     if (!vs.length) vNode.append(h("span", { class: "muted", text: T("version unknown") }));
-    cells = [td(h("b", { text: e.identity }), ...extra), td(vNode), h("td", { class: "path dim", text: e.first_evidence ? T("{s} in {f}", { s: e.first_evidence.snippet.slice(0, 50), f: fileOf(e.first_evidence.url) }) : "" }), h("td", { class: "muted", text: arr(e.roles).join(", ") })];
+    cells = [td(h("b", { text: e.identity }), ...extra), td(vNode), td(vulnCell(e)), h("td", { class: "path dim", text: e.first_evidence ? T("{s} in {f}", { s: e.first_evidence.snippet.slice(0, 50), f: fileOf(e.first_evidence.url) }) : "" }), h("td", { class: "muted", text: arr(e.roles).join(", ") })];
   }
   return h("tr", { class: "row" + (e.status === "ignored" ? " ignored" : ""), tabindex: "0", onclick: () => openDrawer(e), onkeydown: ev => ev.key === "Enter" && openDrawer(e) }, h("td", { class: "mk" }, markNode(e)), cells);
 }
@@ -898,7 +932,7 @@ function drawerSummary(e, d) {
   const kv = h("dl", { class: "kv" });
   const add = (k, ...v) => kv.append(h("dt", { text: k }), h("dd", null, ...v));
   const diff = isChanged(e) ? attrDiff(e.prev_attrs, e.attrs) : [];
-  const ORDER = ["methods", "params", "content_types", "location", "versions", "framework", "category", "prefix", "in_scope"];
+  const ORDER = ["methods", "params", "content_types", "location", "versions", "framework", "category", "root_fields", "variables", "prefix", "in_scope"];
   const entries = Object.entries(e.attrs || {}).sort((a, b) => (ORDER.indexOf(a[0]) + 99) % 99 - (ORDER.indexOf(b[0]) + 99) % 99);
   for (const [k, v] of entries) {
     if (k === "is_public_by_design") continue;
@@ -916,6 +950,7 @@ function drawerSummary(e, d) {
   add(T("Last seen"), when(e.last_seen));
   add(T("Confidence"), (e.confidence || 0).toFixed(2), "  ", h("span", { class: "faint", text: T("interest {x}", { x: (e.interest || 0).toFixed(2) }) }));
   box.append(kv, h("h2", { text: T("Why it may matter") }), h("ul", { class: "reasons" }, signals(e).map(s => h("li", { text: s }))));
+  if (e.kind === "lib") box.append(vulnList(e));
   const ta = h("textarea", { placeholder: T("What you checked, what to try in atz. Kept across imports."), "aria-label": T("Note") });
   ta.value = e.note || "";
   const save = h("button", { class: "btn small", onclick: () => saveNote(e, ta.value) }, T("Save note"));
@@ -1039,7 +1074,7 @@ async function copyCurl(e) {
 }
 
 // ---------- markdown (agent reports), always as text nodes ----------
-const CARD_RE = /^\[(\d+)\]\s+(endpoint|secret|param|route|lib|host)\s+(.+?)\s*$/;
+const CARD_RE = /^\[(\d+)\]\s+(endpoint|secret|param|route|lib|host|graphql_op)\s+(.+?)\s*$/;
 function parseCards(text) {
   const lines = text.replace(/\r/g, "").split("\n"), out = [];
   let cur = null, fence = false;
@@ -1272,7 +1307,7 @@ function viewDoctor() {
       const d = await api("/api/doctor");
       box.replaceChildren(h("div", { class: "tablewrap" }, h("table", null, h("thead", null, h("tr", null, ["", "Tool", "Found", "Needed for"].map(t => h("th", { text: T(t) })))),
         h("tbody", null, d.checks.map(c => h("tr", null, h("td", { class: c.ok ? "ok-c" : "warn-c" }, icon(c.ok ? "i-check" : "i-alert")), h("td", null, h("b", { text: c.name })),
-          h("td", { class: "path dim wrap", text: c.detail }), h("td", { text: T(c.needed_for) })))))));
+          h("td", { class: "path dim wrap", text: TS(c.detail) }), h("td", { text: T(c.needed_for) })))))));
       if (again) toast(d.checks.every(c => c.ok) ? T("Everything is there") : T("Checked again"));
     } catch (err) { box.replaceChildren(h("p", { class: "err", text: err.message })); }
   };
@@ -1302,6 +1337,7 @@ function openDialog(id, opts = {}) {
   if (id === "dlg-record") { fillRoles($("#rrole"), opts.role); setRecProxy(localStorage.getItem("jsmin.recproxy") === "on"); }
   if (id === "dlg-import") { fillRoles($("#irole"), opts.role); S.importFile = null; $("#dropname").textContent = T('Burp "Save items" XML, a HAR file, an APK or a mask scan JSON'); $("#ipath").value = ""; $("#ifile").value = ""; }
   if (id === "dlg-fetch") openFetch();
+  if (id === "dlg-vulns") { $("#vagain").checked = false; openVulns(); }
   if (id === "dlg-export") openExport(opts.preset);
   if (id === "dlg-scope") { S.scopeHosts = S.data.scope.slice(); drawChips(); previewScope(); }
   if (id === "dlg-new") { $("#pname").value = ""; $("#pscope").value = ""; }
@@ -1381,6 +1417,32 @@ async function openFetch() {
     btn.disabled = false;
     btn.textContent = T("Download {n}", { n: plural(c.length, "file") });
   } catch (err) { info.textContent = err.message; }
+}
+async function openVulns() {
+  const btn = $("#dovulns"), info = $("#vulnsinfo");
+  btn.disabled = true;
+  btn.textContent = T("Ask OSV");
+  $("#vplanlist").hidden = true;
+  if (busyHere()) { info.textContent = T("A job is running on this project. Wait for it to end."); return; }
+  info.textContent = T("Reading the plan…");
+  try {
+    const d = await api(P("vulnsplan" + ($("#vagain").checked ? "?refresh=1" : "")));
+    const l = d.lookups;
+    const skipped = arr(d.skipped).length ? T(" Skipped (no version or no npm/Maven name): {s}.", { s: d.skipped.join(", ") }) : "";
+    if (!l.length) { info.replaceChildren(h("b", { text: T("Nothing to ask.") }), T(" Every recognised version was already looked up."), skipped); return; }
+    info.replaceChildren(h("b", { text: plural(l.length, "version") }), T(" to look up. Only the package name and version are sent to api.osv.dev, nothing about the target. Answers are kept for every project."), skipped);
+    $("#vplanrows").replaceChildren(...l.map(x => h("tr", null, h("td", { class: "path", text: x.package }), h("td", { class: "path", text: x.version }))));
+    $("#vplanlist").hidden = false;
+    btn.disabled = false;
+    btn.textContent = T("Ask OSV about {n}", { n: plural(l.length, "version") });
+  } catch (err) { info.textContent = err.message; }
+}
+async function submitVulns() {
+  try {
+    S.job = await api(P("vulns"), { method: "POST", body: { refresh: $("#vagain").checked } });
+    $("#dlg-vulns").close();
+    pollSoon();
+  } catch (err) { showErr("vul-err", err.message); }
 }
 async function submitFetch() {
   try {
@@ -1516,6 +1578,7 @@ function setRecProxy(on) {
 // ---------- jobs & status ----------
 function jobSummary(j) {
   const r = j.result || {};
+  if (j.kind === "vulns") return T("{v} looked up, {n} found", { v: plural(arr(r.lookups).length, "version"), n: plural(r.vulns_found || 0, "advisory", "advisories") });
   if (j.kind === "fetch") return T("{f} asked for, {n} new, {c} changed", { f: plural(r.entries || 0, "file"), n: r.new_entities || 0, c: r.changed_entities || 0 });
   return T("{n} new, {c} changed", { n: r.new_entities || 0, c: r.changed_entities || 0 }) + (r.new_assets !== undefined ? ", " + plural(r.new_assets, "new file") : "");
 }
@@ -1604,7 +1667,7 @@ function wire() {
       if (q) { ev.preventDefault(); q.focus(); }
     }
   });
-  const forms = { "f-record": submitRecord, "f-import": submitImport, "f-fetch": submitFetch, "f-export": submitExport, "f-scope": submitScope, "f-new": submitNew, "f-delete": submitDelete };
+  const forms = { "f-record": submitRecord, "f-import": submitImport, "f-fetch": submitFetch, "f-vulns": submitVulns, "f-export": submitExport, "f-scope": submitScope, "f-new": submitNew, "f-delete": submitDelete };
   for (const [id, fn] of Object.entries(forms)) {
     $("#" + id).addEventListener("submit", ev => {
       ev.preventDefault();
@@ -1617,6 +1680,7 @@ function wire() {
   $("#delconfirm").addEventListener("input", ev => { $("#dodelete").disabled = ev.target.value !== S.deleting; });
   $$("input[name=fmt]").forEach(r => r.addEventListener("change", updateExport));
   $("#ewhich").addEventListener("change", updateExport);
+  $("#vagain").addEventListener("change", openVulns);
   $("#hostin").addEventListener("keydown", ev => {
     if ((ev.key === "Enter" || ev.key === ",") && ev.target.value.trim()) { ev.preventDefault(); addHost(ev.target.value); }
     else if (ev.key === "Enter") ev.preventDefault();
