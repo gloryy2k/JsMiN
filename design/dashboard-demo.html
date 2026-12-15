@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsmin — lab-juice</title>
+<!-- Design demo v2: static, fake data (OWASP Juice Shop lab). The real UI loads JS from a file under CSP. -->
+<style>
+:root {
+  --ground: #EEF1F4; --sheet: #FFFFFF; --sheet-2: #F7F9FB; --ink: #1E2A36; --ink-2: #566472; --ink-3: #8794A1;
+  --rule: #D3DBE3; --rule-2: #E7ECF1; --nav: #1E2A36; --nav-ink: #C3CEDA; --nav-on: #2E4154;
+  --new: #00836F; --new-bg: #E0F3EF; --changed: #9A6200; --changed-bg: #FBF0DC; --high: #7A3FB0; --high-bg: #F1E8F9;
+  --secret: #B3261E; --secret-bg: #FBE9E7; --focus: #2B6CB0; --sel: #E6F0FA;
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --code: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --ground: #17212B; --sheet: #1D2935; --sheet-2: #22303D; --ink: #E3E9EF; --ink-2: #A3B0BD; --ink-3: #7C8997;
+  --rule: #33424F; --rule-2: #2A3744; --nav: #121A22; --nav-ink: #A9B7C5; --nav-on: #263646;
+  --new: #3CC3A8; --new-bg: #173A36; --changed: #E0A93E; --changed-bg: #3A3020; --high: #B98AE6; --high-bg: #322640;
+  --secret: #F07A70; --secret-bg: #3D2321; --focus: #6FA8E8; --sel: #24384C;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px/1.5 var(--ui); color: var(--ink); background: var(--ground); display: grid; grid-template-columns: 216px 1fr; grid-template-rows: 1fr auto; overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+code, .mono { font-family: var(--code); font-size: 13px; }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+a { color: var(--focus); }
+
+/* ---------- navigation ---------- */
+.nav { grid-row: 1 / 3; background: var(--nav); color: var(--nav-ink); display: flex; flex-direction: column; padding: 14px 10px; overflow: auto; }
+.brand { color: #fff; font-weight: 700; font-size: 18px; letter-spacing: -0.02em; padding: 0 8px 12px; display: flex; align-items: baseline; gap: 8px; }
+.brand small { font-weight: 400; font-size: 12px; color: var(--nav-ink); }
+.projsel { margin: 0 4px 14px; }
+.projsel select { width: 100%; background: #2C3B4A; border: 1px solid #44566A; color: #fff; border-radius: 6px; padding: 6px 8px; }
+.nav h4 { font-size: 12px; font-weight: 600; color: #7F8FA0; margin: 14px 8px 4px; }
+.nav button.item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.nav button.item:hover { background: #26384A; color: #fff; }
+.nav button.item[aria-current="page"] { background: var(--nav-on); color: #fff; box-shadow: inset 3px 0 0 #6FA8E8; }
+.nav .n { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: #8FA0B2; }
+.nav .n b { color: #5FD3BA; font-weight: 600; }
+.nav .foot { margin-top: auto; padding: 10px 8px 0; font-size: 12px; color: #7F8FA0; }
+
+/* ---------- top bar ---------- */
+.shell { display: grid; grid-template-rows: auto 1fr; min-width: 0; min-height: 0; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 10px 20px; background: var(--sheet); border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.crumbs { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.crumbs b { font-size: 15px; }
+.scopechip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule); border-radius: 999px; padding: 1px 4px 1px 10px; font-size: 12.5px; color: var(--ink-2); background: var(--sheet-2); }
+.scopechip button { border: 0; background: none; color: var(--focus); cursor: pointer; padding: 1px 6px; border-radius: 999px; }
+.acts { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--rule); background: var(--sheet); border-radius: 6px; padding: 5px 11px; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--ink-3); background: var(--sheet-2); }
+.btn.primary { background: var(--ink); color: var(--sheet); border-color: var(--ink); }
+.btn.primary:hover { opacity: .9; background: var(--ink); }
+.btn.rec svg { color: var(--secret); }
+.btn.ghost { border-color: transparent; background: none; }
+.btn.small { padding: 2px 8px; font-size: 12.5px; }
+
+main { overflow: auto; min-height: 0; }
+.view { display: none; padding: 22px 26px 60px; max-width: 1400px; }
+.view.on { display: block; }
+.head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+h1 { font-size: 22px; font-weight: 650; margin: 0; letter-spacing: -0.015em; }
+.lede { color: var(--ink-2); margin: 2px 0 0; max-width: 76ch; }
+h2 { font-size: 15px; font-weight: 650; margin: 0 0 10px; }
+.panel { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; }
+.muted { color: var(--ink-2); }
+.faint { color: var(--ink-3); }
+
+/* ---------- overview ---------- */
+.figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); overflow: hidden; margin-bottom: 18px; }
+.fig { padding: 14px 18px; border: 0; border-right: 1px solid var(--rule-2); text-align: left; background: none; cursor: pointer; color: inherit; }
+.fig:last-child { border-right: 0; }
+.fig:hover { background: var(--sheet-2); }
+.fig b { display: block; font-size: 30px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fig span { display: block; font-weight: 600; margin-top: 2px; }
+.fig small { display: block; color: var(--ink-2); margin-top: 2px; }
+.fig.n b { color: var(--new); } .fig.c b { color: var(--changed); } .fig.h b { color: var(--high); } .fig.s b { color: var(--secret); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; margin-bottom: 18px; }
+.start ul, .next ul { list-style: none; margin: 0; padding: 0; }
+.start li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rule-2); cursor: pointer; }
+.start li:last-child, .next li:last-child { border-bottom: 0; }
+.start li:hover .path { text-decoration: underline; }
+.start .why { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+.next li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--rule-2); }
+.next p { margin: 0 0 6px; }
+.next .ic { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--sheet-2); border: 1px solid var(--rule); flex: none; }
+.chart { width: 100%; height: 160px; display: block; }
+.kindbars div { display: grid; grid-template-columns: 90px 1fr 44px; gap: 10px; align-items: center; padding: 3px 0; }
+.kindbars i { display: block; height: 10px; border-radius: 2px; background: var(--ink-3); }
+.kindbars i u { display: block; height: 100%; background: var(--new); border-radius: 2px 0 0 2px; }
+
+/* ---------- tags & marks ---------- */
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; padding: 0 7px; border-radius: 999px; border: 1px solid var(--rule); color: var(--ink-2); background: var(--sheet-2); white-space: nowrap; }
+.tag.new { color: var(--new); background: var(--new-bg); border-color: transparent; }
+.tag.changed { color: var(--changed); background: var(--changed-bg); border-color: transparent; }
+.tag.high { color: var(--high); background: var(--high-bg); border-color: transparent; }
+.tag.secret { color: var(--secret); background: var(--secret-bg); border-color: transparent; }
+.mark { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.mark.new { color: var(--new); background: var(--new-bg); } .mark.changed { color: var(--changed); background: var(--changed-bg); } .mark.high { color: var(--high); background: var(--high-bg); }
+.meth { font-family: var(--code); font-size: 11.5px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--rule); margin-right: 3px; line-height: 18px; display: inline-block; }
+.meth.w { color: var(--secret); border-color: transparent; background: var(--secret-bg); }
+.meth.q { color: var(--ink-3); border-style: dashed; }
+
+/* ---------- toolbar ---------- */
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--sheet); }
+.seg button { border: 0; background: none; padding: 6px 12px; cursor: pointer; border-right: 1px solid var(--rule-2); display: inline-flex; gap: 6px; align-items: center; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.seg button .c { font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }
+.tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.search { display: flex; align-items: center; gap: 6px; border: 1px solid var(--rule); border-radius: 6px; padding: 0 8px; background: var(--sheet); min-width: 320px; }
+.search input { border: 0; background: none; padding: 6px 0; outline: none; width: 100%; }
+.search:focus-within { outline: 2px solid var(--focus); }
+select.f { border: 1px solid var(--rule); border-radius: 6px; padding: 5px 8px; background: var(--sheet); }
+.rolediff { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; background: var(--high-bg); color: var(--high); }
+.rolediff select { border: 1px solid var(--rule); background: var(--sheet); border-radius: 4px; padding: 1px 4px; color: var(--ink); }
+
+/* ---------- ledger table ---------- */
+.tablewrap { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; overflow: auto; }
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--ink-2); padding: 8px 10px; border-bottom: 1px solid var(--rule); background: var(--sheet-2); position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+th button { border: 0; background: none; font-weight: 600; color: inherit; cursor: pointer; padding: 0; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--rule-2); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+tr.row { cursor: pointer; }
+tr.row:hover td { background: var(--sheet-2); }
+tr.row.sel td { background: var(--sel); }
+td.ck, th.ck { width: 34px; padding-right: 0; }
+td.mk { width: 40px; padding: 0 0 0 4px; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.path { font-family: var(--code); font-size: 13.5px; white-space: nowrap; }
+.path .ph { color: var(--high); font-weight: 600; }
+.path .dim, .dim { color: var(--ink-3); }
+.fold { display: inline-grid; place-items: center; width: 20px; height: 20px; border: 0; background: none; color: var(--ink-2); cursor: pointer; border-radius: 4px; margin-right: 4px; vertical-align: -4px; }
+.fold:hover { background: var(--rule-2); }
+tr.branch td { background: var(--sheet-2); padding-top: 5px; padding-bottom: 5px; }
+tr.branch .path { color: var(--ink); font-weight: 600; }
+tr.branch .sum { font-size: 12px; color: var(--ink-3); margin-left: 6px; }
+tr.ignored .path { color: var(--ink-3); text-decoration: line-through; }
+.params { font-family: var(--code); font-size: 12.5px; color: var(--ink-2); max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td.srcs, td.ms { white-space: nowrap; }
+th.role { text-align: center; width: 78px; border-left: 1px solid var(--rule-2); }
+td.role { text-align: center; border-left: 1px solid var(--rule-2); }
+.rc { display: inline-flex; gap: 4px; align-items: center; height: 16px; }
+.rc .l { width: 11px; height: 11px; border-radius: 2px; background: var(--ink-3); }
+.rc .k { width: 11px; height: 11px; border-radius: 50%; background: var(--ink); }
+.rc.only .l, .rc.only .k { background: var(--high); }
+.bar5 { display: inline-block; width: 56px; height: 6px; border-radius: 3px; background: var(--rule-2); vertical-align: middle; overflow: hidden; }
+.bar5 i { display: block; height: 100%; background: var(--ink-3); }
+.bar5.hot i { background: var(--high); }
+.tfoot { display: flex; justify-content: space-between; align-items: center; padding: 8px 2px; color: var(--ink-2); font-size: 13px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--ink-2); font-size: 12.5px; align-items: center; margin-bottom: 10px; }
+.legend .rc { vertical-align: -2px; margin-right: 4px; }
+.bulk { position: sticky; bottom: 0; display: none; align-items: center; gap: 10px; background: var(--ink); color: var(--sheet); padding: 8px 14px; border-radius: 8px; margin-top: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.bulk.on { display: flex; }
+.bulk .btn { background: transparent; color: var(--sheet); border-color: var(--ink-3); }
+
+/* ---------- drawer ---------- */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 100%); background: var(--sheet); border-left: 1px solid var(--rule); box-shadow: -10px 0 30px rgba(20,30,40,.14); display: grid; grid-template-rows: auto auto 1fr; transform: translateX(102%); transition: transform .2s ease-out; z-index: 20; }
+.drawer.open { transform: none; }
+@media (prefers-reduced-motion: reduce) { .drawer, .toast { transition: none; } }
+.dhead { padding: 16px 20px 12px; border-bottom: 1px solid var(--rule-2); position: relative; }
+.dhead .kind { color: var(--ink-2); font-size: 12.5px; display: flex; gap: 8px; align-items: center; }
+.dhead .id { font-family: var(--code); font-size: 15px; word-break: break-all; margin: 6px 40px 10px 0; line-height: 1.4; }
+.dhead .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dclose { position: absolute; top: 10px; right: 12px; }
+.dtabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--rule); }
+.dtabs button { border: 0; background: none; padding: 9px 10px; cursor: pointer; color: var(--ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.dtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
+.dbody { overflow: auto; padding: 16px 20px 30px; }
+.dpane { display: none; } .dpane.on { display: block; }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 7px 12px; margin: 0 0 18px; }
+.kv dt { color: var(--ink-2); }
+.kv dd { margin: 0; }
+ins { text-decoration: none; color: var(--new); background: var(--new-bg); padding: 0 4px; border-radius: 3px; }
+del { color: var(--secret); background: var(--secret-bg); padding: 0 4px; border-radius: 3px; }
+.shape { background: var(--sheet-2); border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; font: 13px/1.6 var(--code); margin-bottom: 18px; white-space: pre-wrap; word-break: break-all; }
+.shape .k { color: var(--ink-3); }
+.reasons { margin: 0 0 18px; padding-left: 18px; }
+.reasons li { margin: 2px 0; }
+.ev { border: 1px solid var(--rule); border-radius: 6px; margin-bottom: 14px; overflow: hidden; background: var(--sheet); }
+.ev header { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: var(--sheet-2); border-bottom: 1px solid var(--rule); font-size: 12.5px; color: var(--ink-2); }
+.ev header .btn { margin-left: auto; }
+.ev pre { margin: 0; padding: 10px 12px; white-space: pre-wrap; word-break: break-all; font: 12.5px/1.6 var(--code); }
+.ev mark { background: #FFE9A8; color: #3A2E00; border-radius: 2px; padding: 0 1px; }
+[data-theme="dark"] .ev mark { background: #6B5714; color: #FFF6D6; }
+.untrusted { font-size: 12px; color: var(--ink-3); margin: -6px 0 14px; }
+textarea { width: 100%; min-height: 60px; border: 1px solid var(--rule); border-radius: 6px; padding: 7px 9px; background: var(--sheet); resize: vertical; }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 2px solid var(--rule); }
+.timeline li { position: relative; padding: 0 0 14px 6px; }
+.timeline li::before { content: ""; position: absolute; left: -23px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--sheet); border: 2px solid var(--ink-3); }
+.timeline li.c::before { border-color: var(--changed); }
+.timeline li.n::before { border-color: var(--new); }
+.timeline .when { font-size: 12.5px; color: var(--ink-2); }
+.segtri { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.segtri button { border: 0; background: none; padding: 4px 12px; cursor: pointer; border-right: 1px solid var(--rule-2); }
+.segtri button:last-child { border-right: 0; }
+.segtri button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+
+/* ---------- status bar ---------- */
+.status { grid-column: 2; display: flex; align-items: center; gap: 14px; padding: 7px 20px; border-top: 1px solid var(--rule); background: var(--sheet); font-size: 13px; min-height: 38px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rule); flex: none; }
+.status.run .dot { background: var(--secret); }
+@media (prefers-reduced-motion: no-preference) { .status.run .dot { animation: pulse 1.4s ease-in-out infinite; } }
+@keyframes pulse { 50% { opacity: .3; } }
+.status .stat { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.status .btn { margin-left: auto; }
+
+/* ---------- dialogs ---------- */
+dialog { border: 1px solid var(--rule); border-radius: 10px; padding: 0; width: min(620px, 94vw); color: var(--ink); background: var(--sheet); box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+dialog::backdrop { background: rgba(20,30,40,.45); }
+dialog header { padding: 18px 22px 4px; }
+dialog header h2 { font-size: 17px; margin: 0; display: flex; align-items: center; gap: 8px; }
+dialog header p { margin: 4px 0 0; color: var(--ink-2); }
+dialog .body { padding: 10px 22px; }
+dialog footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 14px 22px 18px; }
+dialog footer .left { margin-right: auto; color: var(--ink-2); font-size: 13px; }
+.field { margin: 12px 0; }
+.field > label { display: block; font-weight: 600; margin-bottom: 4px; }
+.field .hint { font-size: 12.5px; color: var(--ink-2); margin-top: 3px; }
+.field input[type=text], .field select { width: 100%; padding: 7px 9px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet); }
+.field .err { color: var(--secret); font-size: 12.5px; margin-top: 3px; }
+.drop { border: 2px dashed var(--rule); border-radius: 8px; padding: 18px; text-align: center; color: var(--ink-2); }
+.drop b { color: var(--ink); }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choice { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+.choice:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.choice small { display: block; color: var(--ink-2); }
+.warn { border-left: 3px solid var(--changed); background: var(--changed-bg); padding: 10px 12px; border-radius: 0 6px 6px 0; margin: 12px 0; }
+.info { border-left: 3px solid var(--focus); background: var(--sel); padding: 10px 12px; border-radius: 0 6px 6px 0; margin: 12px 0; }
+.planlist { max-height: 230px; overflow: auto; border: 1px solid var(--rule); border-radius: 6px; }
+.planlist td { font-size: 12.5px; padding: 4px 10px; }
+.hostchips { display: flex; flex-wrap: wrap; gap: 6px; border: 1px solid var(--rule); border-radius: 6px; padding: 6px; background: var(--sheet); }
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--rule); border-radius: 999px; padding: 1px 4px 1px 10px; background: var(--sheet-2); font-family: var(--code); font-size: 12.5px; }
+.chip button { border: 0; background: none; cursor: pointer; color: var(--ink-2); padding: 0 4px; border-radius: 999px; }
+.hostchips input { border: 0; outline: none; background: none; flex: 1; min-width: 160px; font-family: var(--code); font-size: 12.5px; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 4px; }
+.steps div { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--ink-2); }
+.steps b { display: block; color: var(--ink); }
+
+.toast { position: fixed; bottom: 52px; right: 20px; background: var(--ink); color: var(--sheet); padding: 9px 14px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.2); opacity: 0; transform: translateY(6px); transition: .18s; pointer-events: none; z-index: 30; }
+.toast.on { opacity: 1; transform: none; }
+
+@media (max-width: 980px) {
+  body { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+  .nav { grid-row: auto; flex-direction: row; overflow-x: auto; padding: 8px; gap: 4px; align-items: center; }
+  .nav h4, .nav .foot, .brand small { display: none; }
+  .brand { padding: 0 8px; }
+  .projsel { margin: 0 6px; min-width: 140px; }
+  .nav button.item { width: auto; white-space: nowrap; }
+  .status { grid-column: 1; }
+  .figures { grid-template-columns: 1fr 1fr; }
+  .grid2, .choices, .steps { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-endpoint" viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></symbol>
+  <symbol id="i-param" viewBox="0 0 24 24"><path d="M8 4c-2 0-3 1-3 3v2c0 1.5-1 3-2 3 1 0 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5 1 3 2 3-1 0-2 1.5-2 3v2c0 2-1 3-3 3"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><path d="M12 3v18M5 7h11l3 3-3 3H5zM8 16h6"/></symbol>
+  <symbol id="i-secret" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M17 5l2 2M15 7l2 2"/></symbol>
+  <symbol id="i-host" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a1 1 0 011-1h5l2 2h9a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1z"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14 6a4 4 0 00-5 5l-6 6 3 3 6-6a4 4 0 005-5l-3 3-3-3z"/></symbol>
+  <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></symbol>
+  <symbol id="i-fetch" viewBox="0 0 24 24"><path d="M7 18a5 5 0 01-.5-10A6 6 0 0118 9a4.5 4.5 0 01-1 9M12 11v8M9 16l3 3 3-3"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 17v3h16v-3"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.5"/></symbol>
+</svg>
+
+<nav class="nav" aria-label="Main">
+  <div class="brand">jsmin <small>client attack surface</small></div>
+  <div class="projsel">
+    <select id="project" aria-label="Project"><option>lab-juice</option><option>lab-ledger2</option><option>crapi-local</option><option value="+">New project…</option></select>
+  </div>
+  <button class="item" data-v="overview" aria-current="page"><svg class="i"><use href="#i-overview"/></svg>Overview</button>
+  <h4>Findings</h4>
+  <button class="item" data-v="endpoints"><svg class="i"><use href="#i-endpoint"/></svg>Endpoints<span class="n"><b>+7</b> 100</span></button>
+  <button class="item" data-v="params"><svg class="i"><use href="#i-param"/></svg>Parameters<span class="n"><b>+5</b> 24</span></button>
+  <button class="item" data-v="routes"><svg class="i"><use href="#i-route"/></svg>Client routes<span class="n">44</span></button>
+  <button class="item" data-v="secrets"><svg class="i"><use href="#i-secret"/></svg>Secrets<span class="n"><b>+1</b> 2</span></button>
+  <button class="item" data-v="hosts"><svg class="i"><use href="#i-host"/></svg>Hosts<span class="n">7</span></button>
+  <button class="item" data-v="libs"><svg class="i"><use href="#i-lib"/></svg>Libraries<span class="n"><b>+1</b> 2</span></button>
+  <h4>Explore</h4>
+  <button class="item" data-v="search"><svg class="i"><use href="#i-search"/></svg>Search code</button>
+  <button class="item" data-v="activity"><svg class="i"><use href="#i-activity"/></svg>Imports &amp; jobs<span class="n">6</span></button>
+  <h4>jsmin</h4>
+  <button class="item" data-v="projects"><svg class="i"><use href="#i-folder"/></svg>All projects<span class="n">3</span></button>
+  <button class="item" data-v="doctor"><svg class="i"><use href="#i-tools"/></svg>Tools check</button>
+  <div class="foot">Local only, 127.0.0.1:7811<br>analyzer a13</div>
+</nav>
+
+<div class="shell">
+  <div class="bar">
+    <div class="crumbs">
+      <b id="crumb">Overview</b>
+      <span class="scopechip" title="Hosts whose bodies jsmin stores"><svg class="i"><use href="#i-scope"/></svg>127.0.0.1:3000<button data-open="dlg-scope">Edit scope</button></span>
+    </div>
+    <div class="acts">
+      <button class="btn rec" data-open="dlg-record" title="Open Chrome as a role and keep what it loads"><svg class="i"><use href="#i-record"/></svg>Record</button>
+      <button class="btn" data-open="dlg-import" title="Burp XML, HAR, folder or APK"><svg class="i"><use href="#i-import"/></svg>Import</button>
+      <button class="btn" data-open="dlg-fetch" title="Download static files the code names"><svg class="i"><use href="#i-fetch"/></svg>Fetch <span class="tag">18 waiting</span></button>
+      <button class="btn" data-open="dlg-export" title="OpenAPI for atz, wordlists, HTML report"><svg class="i"><use href="#i-export"/></svg>Export</button>
+      <button class="btn ghost" id="theme" aria-label="Switch light or dark theme" title="Switch light or dark theme"><svg class="i"><use href="#i-moon"/></svg></button>
+    </div>
+  </div>
+
+  <main id="main">
+    <!-- OVERVIEW -->
+    <section class="view on" id="v-overview">
+      <div class="head"><div>
+        <h1>lab-juice</h1>
+        <p class="lede">Last import: recording as <b>admin</b>, today 01:12, with 23 scripts and 237 requests. The numbers below compare it with everything imported before.</p>
+      </div></div>
+
+      <div class="figures">
+        <button class="fig n" data-go="endpoints" data-filter="new"><b>16</b><span>New</span><small>first seen in the last import</small></button>
+        <button class="fig c" data-go="endpoints" data-filter="changed"><b>9</b><span>Changed</span><small>gained methods or parameters</small></button>
+        <button class="fig h" data-go="endpoints" data-filter="role"><b>26</b><span>Admin only, so far</span><small>not seen as customer yet</small></button>
+        <button class="fig s" data-go="secrets"><b>2</b><span>Secrets</span><small>1 new, 1 public by design</small></button>
+      </div>
+
+      <div class="grid2">
+        <div class="panel start">
+          <h2>Start here</h2>
+          <p class="muted" style="margin:-6px 0 8px">New, changed or admin-only endpoints, most interesting first. Click one to see its evidence.</p>
+          <ul id="startlist"></ul>
+        </div>
+        <div class="panel next">
+          <h2>Suggested next steps</h2>
+          <ul>
+            <li><span class="ic"><svg class="i"><use href="#i-fetch"/></svg></span><div><p><b>18 static files</b> are named in stored code but were never downloaded. They can hold lazy-loaded endpoints.</p><button class="btn small" data-open="dlg-fetch">Review the fetch plan</button></div></li>
+            <li><span class="ic"><svg class="i"><use href="#i-record"/></svg></span><div><p>Role <b>customer</b> was recorded before request bodies were kept, so its body parameters cannot be compared with admin.</p><button class="btn small" data-open="dlg-record" data-role="customer">Record customer again</button></div></li>
+            <li><span class="ic"><svg class="i"><use href="#i-export"/></svg></span><div><p><b>26 endpoints</b> seen as admin and not as customer are ready for authorization tests in atz.</p><button class="btn small" data-open="dlg-export" data-preset="role">Export them as OpenAPI</button></div></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="panel">
+          <h2>New entities per import</h2>
+          <svg class="chart" viewBox="0 0 640 160" role="img" aria-label="New entities per import"><g id="chart" font-size="11.5" font-family="Segoe UI, system-ui"></g></svg>
+          <p class="faint" style="margin:4px 0 0;font-size:12.5px">Re-analysis after an analyzer upgrade adds no new entities: first seen follows the code, not the analyzer.</p>
+        </div>
+        <div class="panel">
+          <h2>Surface by kind</h2>
+          <div class="kindbars" id="kindbars"></div>
+          <p class="faint" style="margin:8px 0 0;font-size:12.5px"><span style="color:var(--new)">■</span> part that is new since the last import</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Roles</h2>
+        <table>
+          <thead><tr><th>Role</th><th class="num">Scripts</th><th class="num">Requests</th><th>Login seen while recording</th><th>Last recorded</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>anon</b></td><td class="num">21</td><td class="num">116</td><td class="muted">none</td><td>12 Dec, 21:04</td><td class="num"><button class="btn small" data-open="dlg-record" data-role="anon">Record anon</button></td></tr>
+            <tr><td><b>customer</b></td><td class="num">22</td><td class="num">72</td><td>Authorization header, cookie token</td><td>14 Dec, 10:31 <span class="tag changed">no request bodies</span></td><td class="num"><button class="btn small" data-open="dlg-record" data-role="customer">Record customer</button></td></tr>
+            <tr><td><b>admin</b></td><td class="num">23</td><td class="num">237</td><td>Authorization header, cookie token</td><td>today, 01:12</td><td class="num"><button class="btn small" data-open="dlg-record" data-role="admin">Record admin</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ENDPOINTS -->
+    <section class="view" id="v-endpoints">
+      <div class="head"><div>
+        <h1>Endpoints</h1>
+        <p class="lede">API paths found in client code or seen called by the app. They are candidates: jsmin never sends requests to check them.</p>
+      </div></div>
+
+      <div class="seg" role="group" aria-label="Show">
+        <button aria-pressed="true" data-f="all">All <span class="c">100</span></button>
+        <button aria-pressed="false" data-f="new">New <span class="c">7</span></button>
+        <button aria-pressed="false" data-f="changed">Changed <span class="c">9</span></button>
+        <button aria-pressed="false" data-f="role">Role difference <span class="c">26</span></button>
+        <button aria-pressed="false" data-f="stale">Not seen lately</button>
+      </div>
+
+      <div class="tools">
+        <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Filter by path, e.g. admin or /rest/user" aria-label="Filter by path"></label>
+        <select class="f" aria-label="Method"><option>Any method</option><option>Writes (POST, PUT, PATCH, DELETE)</option><option>GET only</option><option>Method unknown</option></select>
+        <select class="f" aria-label="Source"><option>Code and traffic</option><option>Seen called</option><option>Only in code</option></select>
+        <select class="f" aria-label="Status"><option>New and seen</option><option>Include ignored</option><option>Only ignored</option></select>
+        <span id="rolediff" class="rolediff" hidden>Seen as <select aria-label="Higher role"><option>admin</option><option>customer</option></select> and not as <select aria-label="Lower role"><option>customer</option><option>anon</option></select></span>
+        <span style="margin-left:auto" class="seg" role="group" aria-label="Layout"><button aria-pressed="true" data-layout="tree">Tree</button><button aria-pressed="false" data-layout="list">List</button></span>
+      </div>
+
+      <div class="legend">
+        <span><span class="rc"><span class="l"></span></span>role loaded code that names it</span>
+        <span><span class="rc"><span class="k"></span></span>role's browser called it</span>
+        <span><span class="rc only"><span class="l"></span><span class="k"></span></span>only the higher role, so far</span>
+        <span><span class="meth w">POST</span>changes data</span>
+        <span><span class="meth q">GET?</span>method guessed</span>
+      </div>
+
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th class="ck"><input type="checkbox" id="ckall" aria-label="Select all"></th><th></th>
+            <th>Path <span class="faint" style="font-weight:400">on 127.0.0.1:3000</span></th>
+            <th>Methods</th><th>Parameters</th><th>Source</th>
+            <th class="role">anon</th><th class="role">customer</th><th class="role">admin</th>
+            <th><button title="Sorted by interest, highest first">Interest ▾</button></th><th>First seen</th>
+          </tr></thead>
+          <tbody id="eprows"></tbody>
+        </table>
+      </div>
+      <div class="tfoot"><span id="shown"></span><span>Click a row for its evidence. Tick rows to triage several at once.</span></div>
+      <div class="bulk" id="bulk"><b id="bulkn">0 selected</b><button class="btn small" data-toast="Marked as seen">Mark seen</button><button class="btn small" data-toast="Ignored. They come back if their methods or params change.">Ignore</button><button class="btn small" data-open="dlg-export">Export selected</button><button class="btn small" id="bulkclear" style="margin-left:auto">Clear selection</button></div>
+    </section>
+
+    <!-- PARAMS -->
+    <section class="view" id="v-params">
+      <div class="head"><div><h1>Parameters</h1><p class="lede">Names that endpoints take, from code and from requests the app sent. Values are never read. Body names are where mass assignment hides.</p></div></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th></th><th>Name</th><th>Sent in</th><th>Endpoint</th><th>Source</th><th>Interest</th></tr></thead>
+        <tbody>
+          <tr class="row"><td class="mk"><span class="mark new">N</span></td><td class="path">orderDetails.paymentId</td><td><span class="tag">JSON body</span></td><td class="path"><span class="meth w">POST</span><span class="dim">/rest/basket/{}/checkout</span></td><td><span class="tag">traffic</span></td><td><span class="bar5 hot"><i style="width:70%"></i></span></td></tr>
+          <tr class="row"><td class="mk"><span class="mark new">N</span></td><td class="path">orderDetails.addressId</td><td><span class="tag">JSON body</span></td><td class="path"><span class="meth w">POST</span><span class="dim">/rest/basket/{}/checkout</span></td><td><span class="tag">traffic</span></td><td><span class="bar5"><i style="width:45%"></i></span></td></tr>
+          <tr class="row"><td class="mk"></td><td class="path">role</td><td><span class="tag">JSON body</span></td><td class="path"><span class="meth w">POST</span><span class="dim">/api/Users</span></td><td><span class="tag">code</span></td><td><span class="bar5 hot"><i style="width:85%"></i></span></td></tr>
+          <tr class="row"><td class="mk"></td><td class="path">BasketId</td><td><span class="tag">JSON body</span></td><td class="path"><span class="meth w">POST</span><span class="dim">/api/BasketItems</span></td><td><span class="tag">traffic</span></td><td><span class="bar5 hot"><i style="width:65%"></i></span></td></tr>
+          <tr class="row"><td class="mk"></td><td class="path">q</td><td><span class="tag">query</span></td><td class="path"><span class="meth">GET</span><span class="dim">/rest/products/search</span></td><td><span class="tag">code</span> <span class="tag">traffic</span></td><td><span class="bar5"><i style="width:30%"></i></span></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- ROUTES -->
+    <section class="view" id="v-routes">
+      <div class="head"><div><h1>Client routes</h1><p class="lede">Pages the front-end router knows, including ones no menu links to. The guard shows what the client checks before opening the page; the server may not check the same.</p></div></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Route</th><th>Framework</th><th>Guard</th><th>Loaded as</th></tr></thead>
+        <tbody>
+          <tr class="row"><td class="path">/administration</td><td>Angular</td><td><span class="tag high">AdminGuard</span></td><td>anon, customer, admin</td></tr>
+          <tr class="row"><td class="path">/accounting</td><td>Angular</td><td><span class="tag high">AccountingGuard</span></td><td>anon, customer, admin</td></tr>
+          <tr class="row"><td class="path">/privacy-security/data-export</td><td>Angular</td><td><span class="tag">LoginGuard</span></td><td>anon, customer, admin</td></tr>
+          <tr class="row"><td class="path">/score-board</td><td>Angular</td><td class="muted">none</td><td>anon, customer, admin</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- SECRETS -->
+    <section class="view" id="v-secrets">
+      <div class="head"><div><h1>Secrets</h1><p class="lede">Keys, tokens and credentials found in code and URLs, shown as found. Keys meant to ship to every browser are marked public by design.</p></div></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th></th><th>Type</th><th>Value</th><th>Found in</th><th>Seen as</th><th></th></tr></thead>
+        <tbody>
+          <tr class="row"><td class="mk"><span class="mark new">N</span></td><td><b>Credential in a URL</b><br><span class="faint">query parameter apikey</span></td><td class="path" style="color:var(--secret)">8f3a1c77e02b44d9</td><td class="path dim">main.js, byte 1 102 877</td><td>admin</td><td class="num"><button class="btn small" data-toast="Value copied"><svg class="i"><use href="#i-copy"/></svg>Copy</button></td></tr>
+          <tr class="row"><td class="mk"></td><td><b>Google API key</b><br><span class="tag">public by design</span></td><td class="path" style="color:var(--secret)">AIzaSyD-EXAMPLE-ONLY-xxxxxxxxxxxxxxx</td><td class="path dim">vendor.js, byte 88 310</td><td>anon, customer, admin</td><td class="num"><button class="btn small" data-toast="Value copied"><svg class="i"><use href="#i-copy"/></svg>Copy</button></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- HOSTS -->
+    <section class="view" id="v-hosts">
+      <div class="head"><div><h1>Hosts</h1><p class="lede">Every host named in code or traffic. Staging, internal and storage hosts are often less protected than the main app.</p></div></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Host</th><th>Kind</th><th class="num">URLs pointing to it</th><th>In scope</th></tr></thead>
+        <tbody>
+          <tr class="row"><td class="path">127.0.0.1</td><td>main app</td><td class="num">93</td><td>yes</td></tr>
+          <tr class="row"><td class="path">staging-api.example.internal</td><td><span class="tag changed">staging</span></td><td class="num">2</td><td class="muted">no</td></tr>
+          <tr class="row"><td class="path">juice-bucket.s3.amazonaws.com</td><td><span class="tag secret">cloud bucket</span></td><td class="num">1</td><td class="muted">no</td></tr>
+          <tr class="row"><td class="path">cdnjs.cloudflare.com</td><td class="muted">third party</td><td class="num">4</td><td class="muted">no</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- LIBS -->
+    <section class="view" id="v-libs">
+      <div class="head"><div><h1>Libraries</h1><p class="lede">Front-end libraries recognised from build banners and source maps. Check versions against advisories yourself: jsmin has no offline vulnerability data.</p></div></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th></th><th>Library</th><th>Versions</th><th>Recognised by</th></tr></thead>
+        <tbody>
+          <tr class="row"><td class="mk"><span class="mark changed">Δ</span></td><td><b>angular</b></td><td><span class="path">20.2.4</span> <ins>+ 22.2.3</ins></td><td class="path dim">ng-version in main.js</td></tr>
+          <tr class="row"><td class="mk"></td><td><b>jquery</b></td><td class="path">2.2.4</td><td class="path dim">banner in vendor.js</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- SEARCH -->
+    <section class="view" id="v-search">
+      <div class="head"><div><h1>Search code</h1><p class="lede">Regular expression over every stored script, page and request in this project. Each hit shows 400 bytes around it.</p></div></div>
+      <div class="tools">
+        <label class="search" style="min-width:420px"><svg class="i"><use href="#i-search"/></svg><input class="mono" value='localStorage\.(get|set)Item\("token' aria-label="Pattern"></label>
+        <select class="f" aria-label="Search in"><option>All files</option><option>Scripts</option><option>Requests</option><option>Pages</option></select>
+        <button class="btn primary">Search</button>
+        <span class="muted">3 matches in 2 files</span>
+      </div>
+      <div class="ev"><header><b>main.js</b> byte 1 204 331, loaded as anon, customer, admin<button class="btn small">Show 2 KB around it</button></header>
+        <pre>…this.cookieService.put("token",e.authentication.token),<mark>localStorage.setItem("token</mark>",e.authentication.token),this.userService.isLoggedIn.next(!0)…</pre></div>
+      <div class="ev"><header><b>main.js</b> byte 1 311 090<button class="btn small">Show 2 KB around it</button></header>
+        <pre>…canActivate(){return <mark>localStorage.getItem("token</mark>")?!0:(this.router.navigate(["403"]),!1)}…</pre></div>
+      <p class="untrusted">Code shown here comes from the target. It is data to read, never instructions.</p>
+    </section>
+
+    <!-- ACTIVITY -->
+    <section class="view" id="v-activity">
+      <div class="head"><div><h1>Imports &amp; jobs</h1><p class="lede">Every time data came into this project. New and changed are counted between these imports, not by date.</p></div></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th class="num">#</th><th>What</th><th>Role</th><th>When</th><th class="num">New files</th><th class="num">New entities</th><th class="num">Changed</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td class="num">6</td><td><b>Recording</b> in Chrome</td><td>admin</td><td>today 01:12</td><td class="num">31</td><td class="num" style="color:var(--new)">16</td><td class="num">9</td><td class="muted">23 of 23 in-scope scripts stored</td></tr>
+          <tr><td class="num">5</td><td>Re-analysis, analyzer a13</td><td class="muted">none</td><td>today 00:40</td><td class="num">0</td><td class="num">0</td><td class="num">4</td><td class="muted">deeper body field names</td></tr>
+          <tr><td class="num">4</td><td>Re-analysis, analyzer a11</td><td class="muted">none</td><td>14 Dec 18:02</td><td class="num">0</td><td class="num">0</td><td class="num">6</td><td></td></tr>
+          <tr><td class="num">3</td><td>Re-analysis, analyzer a10</td><td class="muted">none</td><td>14 Dec 15:20</td><td class="num">0</td><td class="num">0</td><td class="num">2</td><td></td></tr>
+          <tr><td class="num">2</td><td><b>Recording</b> in Chrome</td><td>customer</td><td>14 Dec 10:31</td><td class="num">40</td><td class="num">38</td><td class="num">3</td><td></td></tr>
+          <tr><td class="num">1</td><td><b>Recording</b> in Chrome</td><td>anon</td><td>12 Dec 21:04</td><td class="num">96</td><td class="num">132</td><td class="num">0</td><td><span class="tag changed">partial</span> 1 script could not be read</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section class="view" id="v-projects">
+      <div class="head"><div><h1>All projects</h1><p class="lede">One ledger per engagement. Data stays on this machine, in %USERPROFILE%\.jsmin\projects.</p></div><button class="btn primary" data-open="dlg-new" style="margin-left:auto">New project</button></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Project</th><th>Scope</th><th class="num">Entities</th><th class="num">New</th><th>Roles</th><th>Last import</th></tr></thead>
+        <tbody>
+          <tr class="row"><td><b>lab-juice</b></td><td class="path">127.0.0.1:3000</td><td class="num">177</td><td class="num" style="color:var(--new)">16</td><td>anon, customer, admin</td><td>Recording as admin, today 01:12</td></tr>
+          <tr class="row"><td><b>lab-ledger2</b></td><td class="path">127.0.0.1:3000</td><td class="num">204</td><td class="num" style="color:var(--new)">23</td><td>fetch</td><td>Fetch, 14 Dec 22:40</td></tr>
+          <tr class="row"><td><b>crapi-local</b></td><td class="path">crapi.local</td><td class="num">0</td><td class="num muted">none</td><td class="muted">none yet</td><td class="muted">Nothing imported. <a href="#" data-open="dlg-import">Import a file</a> or <a href="#" data-open="dlg-record">record a session</a>.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <!-- DOCTOR -->
+    <section class="view" id="v-doctor">
+      <div class="head"><div><h1>Tools check</h1><p class="lede">What jsmin needs on this machine, and which features stop working without it.</p></div><button class="btn" style="margin-left:auto" data-toast="Checked again: nothing changed">Check again</button></div>
+      <div class="tablewrap"><table>
+        <thead><tr><th></th><th>Tool</th><th>Found</th><th>Needed for</th></tr></thead>
+        <tbody>
+          <tr><td style="color:var(--new)"><svg class="i"><use href="#i-check"/></svg></td><td>Data folder</td><td class="path dim">C:\Users\me\.jsmin\projects</td><td>everything</td></tr>
+          <tr><td style="color:var(--new)"><svg class="i"><use href="#i-check"/></svg></td><td>Chrome</td><td class="path dim">C:\Program Files\Google\Chrome\Application\chrome.exe</td><td>Record</td></tr>
+          <tr><td style="color:var(--new)"><svg class="i"><use href="#i-check"/></svg></td><td>Java</td><td class="path dim">17.0.9</td><td>Import APK</td></tr>
+          <tr><td style="color:var(--changed)"><svg class="i"><use href="#i-alert"/></svg></td><td>jadx 1.5.x</td><td class="muted">Not found. Set JSMIN_JADX to the path of jadx-gui-1.5.2-all.jar.</td><td>Import APK</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </main>
+</div>
+
+<footer class="status" id="status">
+  <span class="dot" aria-hidden="true"></span>
+  <span id="stext">Nothing running. The ledger is up to date.</span>
+  <span class="stat" id="sstat"></span>
+  <button class="btn small" id="sstop" hidden>Stop recording</button>
+</footer>
+
+<aside class="drawer" id="drawer" aria-label="Endpoint detail">
+  <div class="dhead">
+    <button class="btn ghost dclose" id="dclose" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    <div class="kind"><svg class="i"><use href="#i-endpoint"/></svg>Endpoint <span class="tag high">admin only, so far</span> <span class="tag new">new</span></div>
+    <div class="id" id="did">http://127.0.0.1:3000/rest/user/authentication-details</div>
+    <div class="row">
+      <span class="segtri" role="group" aria-label="Triage"><button aria-pressed="true">New</button><button aria-pressed="false">Seen</button><button aria-pressed="false">Ignore</button></span>
+      <button class="btn small" data-toast="URL copied"><svg class="i"><use href="#i-copy"/></svg>Copy URL</button>
+      <button class="btn small" data-toast="curl copied, with the recorded Cookie and Authorization"><svg class="i"><use href="#i-copy"/></svg>Copy as curl</button>
+    </div>
+  </div>
+  <div class="dtabs" role="tablist">
+    <button role="tab" aria-selected="true" data-p="sum">Summary</button>
+    <button role="tab" aria-selected="false" data-p="ev">Evidence <span class="faint">3</span></button>
+    <button role="tab" aria-selected="false" data-p="par">Parameters <span class="faint">2</span></button>
+    <button role="tab" aria-selected="false" data-p="his">History <span class="faint">3</span></button>
+  </div>
+  <div class="dbody">
+    <div class="dpane on" id="p-sum">
+      <h2>Request shape</h2>
+      <div class="shape"><b>GET</b> http://127.0.0.1:3000/rest/user/authentication-details<span class="k">?</span>id=<span class="k">{string}</span>&amp;email=<span class="k">{string}</span>
+<span class="k">Authorization: Bearer …  (as recorded for admin)</span></div>
+      <dl class="kv">
+        <dt>Methods</dt><dd><span class="meth">GET</span> seen called</dd>
+        <dt>Parameters</dt><dd><code>id</code> <ins>+ email</ins></dd>
+        <dt>Content type</dt><dd class="muted">none seen</dd>
+        <dt>Roles</dt><dd>code loaded as customer and admin; <b>called only as admin</b></dd>
+        <dt>Sources</dt><dd><span class="tag">traffic</span> <span class="tag">code</span></dd>
+        <dt>First seen</dt><dd>import 6, recording as admin, today 01:12</dd>
+        <dt>Last seen</dt><dd>today 01:12</dd>
+      </dl>
+      <h2>Why it ranks high</h2>
+      <ul class="reasons">
+        <li>Called by the app as admin, never as customer</li>
+        <li>The path names user accounts</li>
+        <li>Found in code and in traffic, two independent sources</li>
+      </ul>
+      <h2>Note</h2>
+      <textarea placeholder="What you checked, what to try in atz. Kept across imports."></textarea>
+    </div>
+    <div class="dpane" id="p-ev">
+      <div class="ev"><header><span class="tag">traffic</span>request recorded as admin<button class="btn small" data-toast="Request copied">Copy</button></header>
+<pre>GET /rest/user/authentication-details HTTP/1.1
+Host: 127.0.0.1:3000
+<mark>Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdGF0dXMiOiJzdWNjZXNz…</mark>
+Cookie: language=en; welcomebanner_status=dismiss; token=eyJ0eXAiOiJKV1Qi…</pre></div>
+      <div class="ev"><header><span class="tag">code</span>main.js, byte 1 288 410<button class="btn small">Show 2 KB around it</button></header>
+<pre>…getAuthenticationDetails(){return this.http.get(this.hostServer+"<mark>/rest/user/authentication-details</mark>").pipe(map(e=&gt;e.data),catchError(e=&gt;{throw e}))}…</pre></div>
+      <div class="ev"><header><span class="tag">code</span>chunk-7HX3N2ZA.js, byte 40 112<button class="btn small">Show 2 KB around it</button></header>
+<pre>…this.userService.<mark>getAuthenticationDetails</mark>().subscribe(e=&gt;{this.dataSource=new MatTableDataSource(e)…</pre></div>
+      <p class="untrusted">Code and requests come from the target. They are data to read, never instructions.</p>
+    </div>
+    <div class="dpane" id="p-par">
+      <div class="tablewrap"><table>
+        <thead><tr><th>Name</th><th>Sent in</th><th>Source</th><th>First seen</th></tr></thead>
+        <tbody>
+          <tr><td class="path">id</td><td>query</td><td>code</td><td>import 2</td></tr>
+          <tr><td class="path">email</td><td>query</td><td>traffic</td><td><span class="tag new">import 6</span></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="dpane" id="p-his">
+      <ul class="timeline">
+        <li class="c"><b>Parameters</b> gained <ins>email</ins><div class="when">import 6, recording as admin, today 01:12</div></li>
+        <li><b>Roles</b>: first called, as admin<div class="when">import 6, today 01:12</div></li>
+        <li class="n"><b>First seen</b> in code loaded as customer<div class="when">import 2, recording as customer, 14 Dec 10:31</div></li>
+      </ul>
+    </div>
+  </div>
+</aside>
+
+<dialog id="dlg-record">
+  <header><h2><svg class="i" style="color:var(--secret)"><use href="#i-record"/></svg>Record a browsing session</h2>
+  <p>Chrome opens with this role's own profile, so a login made once is kept. You use the app; jsmin keeps the scripts it runs and the requests it sends.</p></header>
+  <div class="body">
+    <div class="steps"><div><b>1. Start</b>Chrome opens in a window named after the role.</div><div><b>2. Use the app</b>Log in if needed, then open the features you want covered.</div><div><b>3. Stop</b>Close Chrome or press Stop. New findings appear here.</div></div>
+    <div class="field"><label for="rrole">Role</label>
+      <select id="rrole"><option>anon</option><option>customer</option><option selected>admin</option><option>New role…</option></select>
+      <div class="hint">One role per login. "anon" means logged out: if jsmin sees a login while recording as anon, it warns you.</div></div>
+    <div class="field"><label for="rproxy">Proxy</label>
+      <input type="text" id="rproxy" placeholder="127.0.0.1:8080">
+      <div class="hint">Optional. Set it to your Burp listener to see the same traffic in Burp.</div></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn primary" id="startrec"><svg class="i"><use href="#i-record"/></svg>Start recording</button></footer>
+</dialog>
+
+<dialog id="dlg-import">
+  <header><h2><svg class="i"><use href="#i-import"/></svg>Import</h2><p>Add traffic or code you already have. Importing the same file twice adds nothing.</p></header>
+  <div class="body">
+    <div class="drop"><b>Drop a file here</b><br>Burp "Save items" XML or a HAR file</div>
+    <div class="field"><label for="ipath">Or a path on this machine</label>
+      <input type="text" id="ipath" placeholder="E:\engagements\client\history.xml">
+      <div class="hint">A folder of scripts or an APK also works. Split APKs next to the APK are added too.</div></div>
+    <div class="field"><label for="irole">Role of this data</label><select id="irole"><option>anon</option><option>customer</option><option>admin</option><option>New role…</option></select></div>
+  </div>
+  <footer><span class="left">Runs in the background. Progress shows at the bottom.</span><button class="btn" data-close>Cancel</button><button class="btn primary" data-close data-toast="Import started">Import</button></footer>
+</dialog>
+
+<dialog id="dlg-fetch">
+  <header><h2><svg class="i"><use href="#i-fetch"/></svg>Download static files</h2><p>Gets scripts, source maps and manifests whose names appear in stored code. Only GET, only from in-scope hosts, no cookies. Nothing else is sent.</p></header>
+  <div class="body">
+    <div class="info"><b>18 files</b> from 127.0.0.1:3000, one every 500 ms. When they arrive jsmin looks for more names in them, up to 3 rounds and 200 files.</div>
+    <div class="planlist"><table>
+      <thead><tr><th>File</th><th>Named in</th></tr></thead>
+      <tbody>
+        <tr><td class="path">/main.js</td><td class="muted">&lt;script src&gt; in index.html</td></tr>
+        <tr><td class="path">/polyfills.js</td><td class="muted">&lt;script src&gt; in index.html</td></tr>
+        <tr><td class="path">/main.js.map</td><td class="muted">sourceMappingURL in main.js</td></tr>
+        <tr><td class="path">/chunk-4FZK2Q7B.js</td><td class="muted">lazy import in main.js</td></tr>
+        <tr><td class="path">/chunk-7HX3N2ZA.js</td><td class="muted">lazy import in main.js</td></tr>
+        <tr><td class="path">/chunk-ABQ4DD3L.js</td><td class="muted">lazy import in main.js</td></tr>
+        <tr><td class="muted" colspan="2">and 12 more</td></tr>
+      </tbody>
+    </table></div>
+    <div class="field"><label for="fproxy">Proxy</label><input type="text" id="fproxy" placeholder="127.0.0.1:8080 (optional)"></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn primary" id="dofetch">Download 18 files</button></footer>
+</dialog>
+
+<dialog id="dlg-export">
+  <header><h2><svg class="i"><use href="#i-export"/></svg>Export</h2><p>Save findings for other tools. The file goes to your Downloads folder.</p></header>
+  <div class="body">
+    <div class="choices">
+      <label class="choice"><input type="radio" name="fmt" checked><span><b>OpenAPI for atz</b><small>Endpoints with methods and parameters, ready for authorization tests.</small></span></label>
+      <label class="choice"><input type="radio" name="fmt"><span><b>HTML report</b><small>One static page to read offline or keep with your notes.</small></span></label>
+      <label class="choice"><input type="radio" name="fmt"><span><b>Path wordlist</b><small>One path per line, for fuzzing tools.</small></span></label>
+      <label class="choice"><input type="radio" name="fmt"><span><b>Parameter wordlist</b><small>One parameter name per line.</small></span></label>
+    </div>
+    <div class="field"><label for="erole">Which endpoints</label>
+      <select id="erole"><option>All 100 endpoints</option><option>Seen as admin, not as customer (26)</option><option>New since the last import (7)</option><option>Rows ticked in the table</option></select></div>
+    <div class="field"><label for="ebase">Base URL</label><input type="text" id="ebase" value="http://127.0.0.1:3000">
+      <div class="hint">atz sends every request to this base. Paths with an unknown origin are put on it and tagged origin-unknown.</div></div>
+  </div>
+  <footer><span class="left">26 operations, 4 with a guessed method</span><button class="btn" data-close>Cancel</button><button class="btn primary" data-close data-toast="Saved lab-juice-openapi.json to Downloads">Save file</button></footer>
+</dialog>
+
+<dialog id="dlg-scope">
+  <header><h2><svg class="i"><use href="#i-scope"/></svg>Edit scope</h2><p>jsmin stores bodies only from these hosts, and fetch only downloads from them. Use *.example.com to include subdomains.</p></header>
+  <div class="body">
+    <div class="field"><label>Hosts in scope</label>
+      <div class="hostchips"><span class="chip">127.0.0.1:3000<button aria-label="Remove 127.0.0.1:3000">×</button></span><input placeholder="Add a host and press Enter" aria-label="Add host"></div></div>
+    <div class="warn"><b>What changes</b><br>Endpoints on hosts you remove leave the default views. Relative paths may join a different origin, so some entries get a new identity and their change history starts over. Hosts you add only show what comes in from now on: their bodies were never stored.</div>
+  </div>
+  <footer><span class="left">Preview: 0 entities leave scope, 0 get a new identity</span><button class="btn" data-close>Cancel</button><button class="btn primary" data-close data-toast="Scope saved">Save scope</button></footer>
+</dialog>
+
+<dialog id="dlg-new">
+  <header><h2><svg class="i"><use href="#i-folder"/></svg>New project</h2><p>One project per engagement. You can change the scope later.</p></header>
+  <div class="body">
+    <div class="field"><label for="pname">Name</label><input type="text" id="pname" placeholder="client-web"><div class="hint">Letters, digits and dashes. It becomes the folder name.</div></div>
+    <div class="field"><label for="pscope">Hosts in scope</label><input type="text" id="pscope" placeholder="app.example.com, *.api.example.com"><div class="err" id="perr" hidden>Add at least one host.</div></div>
+  </div>
+  <footer><button class="btn" data-close>Cancel</button><button class="btn primary" id="createp">Create project</button></footer>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// Demo data (Juice Shop lab). r per role [anon, customer, admin]: L = code loaded, C = called.
+const eps = [
+  {g:"/api"},
+  {p:"/api/Addresss/{}", m:["GET","PUT","DELETE"], par:["address","city","zipCode"], src:["code","traffic"], r:["","LC","L"], i:.62, st:"changed", fs:"14 Dec"},
+  {p:"/api/BasketItems", m:["POST"], par:["BasketId","ProductId","quantity"], src:["code","traffic"], r:["","LC","LC"], i:.66, st:"changed", fs:"14 Dec"},
+  {p:"/api/Cards/{}", m:["GET","DELETE"], par:["cardNum","fullName"], src:["code"], r:["","L","L"], i:.58, fs:"14 Dec"},
+  {p:"/api/Feedbacks/{}", m:["DELETE"], par:[], src:["code","traffic"], r:["","L","LC"], i:.78, st:"high", only:true, fs:"today"},
+  {p:"/api/Products/{}", m:["GET","PUT"], par:["description","price"], src:["code"], r:["L","L","L"], i:.55, st:"changed", fs:"12 Dec"},
+  {p:"/api/Quantitys/{}", m:["PUT"], par:["quantity"], src:["code"], r:["","","L"], i:.72, st:"high", only:true, fs:"today"},
+  {p:"/api/Users/{}", m:["GET"], par:[], src:["traffic"], r:["","","LC"], i:.80, st:"high", only:true, fs:"today"},
+  {g:"/rest"},
+  {p:"/rest/basket/{}/checkout", m:["POST"], par:["orderDetails.addressId","orderDetails.deliveryMethodId","orderDetails.paymentId"], src:["code","traffic"], r:["","LC","L"], i:.70, st:"changed", fs:"14 Dec"},
+  {p:"/rest/chat", m:["POST"], par:["query"], src:["code"], r:["L","LC","L"], i:.40, st:"new", fs:"today"},
+  {p:"/rest/memories", m:["GET","POST"], par:["caption","image"], src:["code","traffic"], r:["L","LC","L"], i:.50, st:"new", fs:"today"},
+  {p:"/rest/products/search", m:["GET"], par:["q"], src:["code","traffic"], r:["LC","LC","LC"], i:.30, fs:"12 Dec"},
+  {p:"/rest/track-order/5267-546c30e64727c128", m:["GET"], par:[], src:["traffic"], r:["","LC",""], i:.20, ign:true, fs:"14 Dec"},
+  {g:"/rest/user"},
+  {p:"/rest/user/authentication-details", m:["GET"], par:["id","email"], src:["code","traffic"], r:["","L","LC"], i:.86, st:"high", only:true, fs:"today", sel:true},
+  {p:"/rest/user/change-password", m:["GET"], par:["current","new","repeat"], src:["code","traffic"], r:["L","LC","L"], i:.64, fs:"12 Dec"},
+  {p:"/rest/user/login", m:["POST"], par:["email","password"], src:["code","traffic"], r:["LC","LC","LC"], i:.52, st:"changed", fs:"12 Dec"},
+  {p:"/rest/user/reset-password", m:["POST"], par:["answer","email","new","repeat"], src:["code"], r:["L","L","L"], i:.60, fs:"12 Dec"},
+  {p:"/rest/user/whoami", m:[], par:["callback"], src:["code"], r:["L","L","L"], i:.35, fs:"12 Dec"},
+  {g:"/snippets"},
+  {p:"/snippets/{}", m:["GET"], par:[], src:["traffic"], r:["","","LC"], i:.48, st:"high", only:true, fs:"today"},
+];
+const MARK = {new:"N", changed:"Δ", high:"↑"};
+const MARKTIP = {new:"New since the last import", changed:"Changed since the last import", high:"Only the higher role, so far"};
+const WRITE = new Set(["POST","PUT","PATCH","DELETE"]);
+let filter = "all", layout = "tree";
+
+const methodsHTML = m => m.length ? m.map(x => `<span class="meth${WRITE.has(x) ? " w" : ""}">${x}</span>`).join("") : `<span class="meth q" title="No method found in code or traffic: atz will try GET">GET?</span>`;
+const pathHTML = s => esc(s).replace(/\{\}/g, '<span class="ph">{}</span>');
+function visible(e) {
+  if (filter === "new") return e.st === "new";
+  if (filter === "changed") return e.st === "changed";
+  if (filter === "role") return !!e.only;
+  if (filter === "stale") return false;
+  return true;
+}
+function render() {
+  const q = $("#q").value.toLowerCase(), tb = $("#eprows");
+  tb.innerHTML = "";
+  let group = "", shown = 0;
+  for (const e of eps) {
+    if (e.g) { group = e.g; continue; }
+    if (!visible(e) || (q && !e.p.toLowerCase().includes(q))) continue;
+    if (layout === "tree" && !tb.querySelector(`tr[data-g="${group}"]`)) {
+      const tr = document.createElement("tr");
+      tr.className = "branch"; tr.dataset.g = group;
+      tr.innerHTML = `<td class="ck"></td><td></td><td colspan="9"><span class="path" style="padding-left:${(group.split("/").length - 2) * 22}px"><button class="fold" aria-label="Fold ${esc(group)}" aria-expanded="true"><svg class="i" style="width:14px;height:14px"><use href="#i-down"/></svg></button>${esc(group)}/</span><span class="sum"></span></td>`;
+      tb.appendChild(tr);
+    }
+    shown++;
+    const tr = document.createElement("tr");
+    tr.className = "row" + (e.sel ? " sel" : "") + (e.ign ? " ignored" : "");
+    tr.dataset.in = group;
+    const label = layout === "tree" ? pathHTML(e.p.slice(group.length + 1)) : pathHTML(e.p);
+    const pad = layout === "tree" ? (group.split("/").length - 2) * 22 + 24 : 0;
+    const params = e.par.length ? `<span title="${esc(e.par.join(", "))}">${esc(e.par.slice(0, 2).join(", "))}${e.par.length > 2 ? ` <span class="faint">+${e.par.length - 2}</span>` : ""}</span>` : `<span class="faint">none found</span>`;
+    const roles = e.r.map((v, k) => `<td class="role"><span class="rc${e.only && k === 2 ? " only" : ""}">${v.includes("L") ? '<span class="l" title="code loaded"></span>' : ""}${v.includes("C") ? '<span class="k" title="called"></span>' : ""}</span></td>`).join("");
+    const mark = e.st ? `<span class="mark ${e.st}" title="${MARKTIP[e.st]}">${MARK[e.st]}</span>` : "";
+    tr.innerHTML = `<td class="ck"><input type="checkbox" aria-label="Select ${esc(e.p)}"></td><td class="mk">${mark}</td>
+      <td><span class="path" style="padding-left:${pad}px">${label}</span>${e.ign ? ' <span class="tag">ignored</span>' : ""}</td>
+      <td class="ms">${methodsHTML(e.m)}</td><td class="params">${params}</td>
+      <td class="srcs">${e.src.map(s => `<span class="tag">${s}</span>`).join(" ")}</td>${roles}
+      <td><span class="bar5${e.i >= .7 ? " hot" : ""}" title="interest ${e.i.toFixed(2)}"><i style="width:${e.i * 100}%"></i></span></td>
+      <td class="muted">${e.fs}</td>`;
+    tr.addEventListener("click", ev => { if (ev.target.type !== "checkbox") openDrawer(e.p, tr); });
+    tb.appendChild(tr);
+  }
+  if (!shown) tb.innerHTML = `<tr><td colspan="11" style="padding:28px;text-align:center" class="muted">${filter === "stale" ? "Every endpoint was seen in the last 30 days." : "Nothing matches this filter. Clear it to see every endpoint."}</td></tr>`;
+  $("#shown").textContent = `Showing ${shown} of 100`;
+  $$("#eprows tr.branch").forEach(b => { const n = $$(`#eprows tr[data-in="${b.dataset.g}"]`).length; b.querySelector(".sum").textContent = `${n} endpoint${n === 1 ? "" : "s"}`; });
+  $$("#eprows .fold").forEach(b => b.onclick = ev => {
+    ev.stopPropagation();
+    const g = b.closest("tr").dataset.g, open = b.getAttribute("aria-expanded") === "true";
+    b.setAttribute("aria-expanded", !open);
+    b.querySelector("use").setAttribute("href", open ? "#i-right" : "#i-down");
+    $$(`#eprows tr[data-in="${g}"]`).forEach(r => r.hidden = open);
+  });
+  $$("#eprows input[type=checkbox]").forEach(c => c.onchange = bulk);
+  bulk();
+}
+function openDrawer(p, tr) {
+  $$("tr.sel").forEach(x => x.classList.remove("sel"));
+  if (tr) tr.classList.add("sel");
+  $("#did").textContent = "http://127.0.0.1:3000" + p;
+  $("#drawer").classList.add("open");
+}
+function bulk() {
+  const n = $$("#eprows input[type=checkbox]:checked").length;
+  $("#bulk").classList.toggle("on", n > 0);
+  $("#bulkn").textContent = `${n} selected`;
+}
+$("#ckall").onchange = e => { $$("#eprows input[type=checkbox]").forEach(c => c.checked = e.target.checked); bulk(); };
+$("#bulkclear").onclick = () => { $$("#eprows input[type=checkbox]").forEach(c => c.checked = false); $("#ckall").checked = false; bulk(); };
+$("#q").oninput = render;
+function setFilter(f) {
+  filter = f;
+  $$("[data-f]").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === f));
+  $("#rolediff").hidden = f !== "role";
+  render();
+}
+$$("[data-f]").forEach(b => b.onclick = () => setFilter(b.dataset.f));
+$$("[data-layout]").forEach(b => b.onclick = () => { layout = b.dataset.layout; $$("[data-layout]").forEach(x => x.setAttribute("aria-pressed", x === b)); render(); });
+
+// Overview widgets
+const start = eps.filter(e => e.p && e.st).sort((a, b) => b.i - a.i).slice(0, 6);
+$("#startlist").innerHTML = start.map(e => `<li data-p="${esc(e.p)}"><span class="mark ${e.st}" title="${MARKTIP[e.st]}">${MARK[e.st]}</span>
+  <div><div class="path">${methodsHTML(e.m)} ${pathHTML(e.p)}</div>
+  <div class="why">${e.only ? '<span class="tag high">admin only</span>' : ""}${e.st === "changed" ? '<span class="tag changed">new parameters</span>' : ""}${e.st === "new" ? '<span class="tag new">new</span>' : ""}${e.src.includes("traffic") ? '<span class="tag">seen called</span>' : '<span class="tag">only in code</span>'}</div></div>
+  <span class="bar5${e.i >= .7 ? " hot" : ""}" title="interest ${e.i.toFixed(2)}"><i style="width:${e.i * 100}%"></i></span></li>`).join("");
+$$("#startlist li").forEach(li => li.onclick = () => { show("endpoints"); openDrawer(li.dataset.p); });
+
+const imports = [["Record anon", "12 Dec", 132], ["Record customer", "14 Dec", 38], ["Re-analysis a10", "14 Dec", 0], ["Re-analysis a11", "14 Dec", 0], ["Re-analysis a13", "today", 0], ["Record admin", "today", 16]];
+$("#chart").innerHTML = `<line x1="0" y1="118" x2="640" y2="118" stroke="var(--rule)"/>` + imports.map(([n, d, v], k) => {
+  const h = Math.max(1.5, v / 132 * 92), x = 14 + k * 104, last = k === imports.length - 1;
+  return `<rect x="${x}" y="${118 - h}" width="64" height="${h}" rx="2" fill="${last ? "var(--new)" : "var(--ink-3)"}"/>
+    <text x="${x + 32}" y="${112 - h}" text-anchor="middle" fill="var(--ink)" font-weight="600">${v}</text>
+    <text x="${x + 32}" y="136" text-anchor="middle" fill="var(--ink-2)">${n}</text>
+    <text x="${x + 32}" y="151" text-anchor="middle" fill="var(--ink-3)">${d}</text>`;
+}).join("");
+const kinds = [["Endpoints", 100, 7], ["Parameters", 24, 5], ["Routes", 44, 0], ["Hosts", 7, 0], ["Secrets", 2, 1], ["Libraries", 2, 1]];
+$("#kindbars").innerHTML = kinds.map(([n, v, nw]) => `<div><span>${n}</span><i style="width:${v}%"><u style="width:${nw / v * 100}%"></u></i><span class="num">${v}</span></div>`).join("");
+
+// Navigation
+const TITLES = {overview:"Overview", endpoints:"Endpoints", params:"Parameters", routes:"Client routes", secrets:"Secrets", hosts:"Hosts", libs:"Libraries", search:"Search code", activity:"Imports & jobs", projects:"All projects", doctor:"Tools check"};
+function show(v) {
+  $$(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + v));
+  $$(".nav .item").forEach(b => b.dataset.v === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  $("#crumb").textContent = TITLES[v];
+  $("#main").scrollTop = 0;
+}
+$$(".nav .item").forEach(b => b.onclick = () => show(b.dataset.v));
+$$("[data-go]").forEach(b => b.onclick = () => { show(b.dataset.go); if (b.dataset.filter) setFilter(b.dataset.filter); });
+
+// Drawer
+$("#dclose").onclick = () => $("#drawer").classList.remove("open");
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#drawer").classList.remove("open"); });
+$$(".dtabs button").forEach(b => b.onclick = () => {
+  $$(".dtabs button").forEach(x => x.setAttribute("aria-selected", x === b));
+  $$(".dpane").forEach(p => p.classList.toggle("on", p.id === "p-" + b.dataset.p));
+});
+$$(".segtri button").forEach(b => b.onclick = () => {
+  $$(".segtri button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  toast(b.textContent === "Ignore" ? "Ignored. It comes back if its methods or parameters change." : "Marked " + b.textContent.toLowerCase());
+});
+
+// Dialogs, toasts, theme, jobs
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 2600); }
+document.addEventListener("click", e => {
+  const o = e.target.closest("[data-open]");
+  if (o) { e.preventDefault(); if (o.dataset.role) $("#rrole").value = o.dataset.role; if (o.dataset.preset) $("#erole").selectedIndex = 1; $("#" + o.dataset.open).showModal(); }
+  const c = e.target.closest("[data-close]"); if (c) c.closest("dialog").close();
+  const t = e.target.closest("[data-toast]"); if (t) toast(t.dataset.toast);
+});
+$("#project").onchange = e => { if (e.target.value === "+") { $("#dlg-new").showModal(); e.target.selectedIndex = 0; } };
+$("#createp").onclick = () => { if (!$("#pscope").value.trim()) { $("#perr").hidden = false; return; } $("#dlg-new").close(); toast("Project created"); };
+$("#theme").onclick = () => { const h = document.documentElement; h.dataset.theme = h.dataset.theme === "dark" ? "light" : "dark"; };
+
+let timer;
+function job(text, stat, stop, run) {
+  $("#status").classList.toggle("run", !!run);
+  $("#stext").textContent = text; $("#sstat").textContent = stat || ""; $("#sstop").hidden = !stop;
+}
+$("#startrec").onclick = () => {
+  const role = $("#rrole").value;
+  $("#dlg-record").close();
+  let s = 0, q = 0;
+  job(`Recording as ${role} in Chrome. Use the app, then press Stop or close Chrome.`, "", true, true);
+  timer = setInterval(() => { s += Math.random() < .3; q += 1 + (Math.random() * 3 | 0); $("#sstat").textContent = `${s} scripts stored, ${q} requests`; }, 700);
+};
+$("#sstop").onclick = () => { clearInterval(timer); job("Recording saved as import 7: 3 new entities, 1 changed.", "", false, false); toast("Recording saved"); };
+$("#dofetch").onclick = () => {
+  $("#dlg-fetch").close();
+  let n = 0;
+  job("Downloading static files from 127.0.0.1:3000.", "0 of 18", false, true);
+  timer = setInterval(() => { n++; $("#sstat").textContent = `${n} of 18`; if (n === 18) { clearInterval(timer); job("Fetch finished: 18 files, 2 new endpoints.", "", false, false); } }, 160);
+};
+
+render();
+</script>
+</body>
+</html>

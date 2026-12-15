@@ -1,0 +1,7 @@
+# build output
+jsmin.exe
+*.old.exe
+*.exe~
+
+# local state
+.claude/settings.local.json

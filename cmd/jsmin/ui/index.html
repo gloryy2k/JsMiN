@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsmin</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<svg class="sprite" width="0" height="0" aria-hidden="true">
+  <symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="i-endpoint" viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/><circle cx="18" cy="6" r="2"/><circle cx="15" cy="18" r="2"/></symbol>
+  <symbol id="i-param" viewBox="0 0 24 24"><path d="M8 4c-2 0-3 1-3 3v2c0 1.5-1 3-2 3 1 0 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5 1 3 2 3-1 0-2 1.5-2 3v2c0 2-1 3-3 3"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><path d="M12 3v18M5 7h11l3 3-3 3H5zM8 16h6"/></symbol>
+  <symbol id="i-secret" viewBox="0 0 24 24"><circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M17 5l2 2M15 7l2 2"/></symbol>
+  <symbol id="i-host" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a1 1 0 011-1h5l2 2h9a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1z"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14 6a4 4 0 00-5 5l-6 6 3 3 6-6a4 4 0 005-5l-3 3-3-3z"/></symbol>
+  <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3"/></symbol>
+  <symbol id="i-fetch" viewBox="0 0 24 24"><path d="M7 18a5 5 0 01-.5-10A6 6 0 0118 9a4.5 4.5 0 01-1 9M12 11v8M9 16l3 3 3-3"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 17v3h16v-3"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6"/></symbol>
+</svg>
+
+<nav class="nav" aria-label="Main">
+  <div class="brand">jsmin <small>client attack surface</small></div>
+  <div class="projsel"><select id="project" aria-label="Project"></select></div>
+  <button class="item" data-v="overview"><svg class="i"><use href="#i-overview"/></svg>Overview</button>
+  <h4>Findings</h4>
+  <button class="item" data-v="endpoints"><svg class="i"><use href="#i-endpoint"/></svg>Endpoints<span class="n" data-count="endpoint"></span></button>
+  <button class="item" data-v="params"><svg class="i"><use href="#i-param"/></svg>Parameters<span class="n" data-count="param"></span></button>
+  <button class="item" data-v="routes"><svg class="i"><use href="#i-route"/></svg>Client routes<span class="n" data-count="route"></span></button>
+  <button class="item" data-v="secrets"><svg class="i"><use href="#i-secret"/></svg>Secrets<span class="n" data-count="secret"></span></button>
+  <button class="item" data-v="hosts"><svg class="i"><use href="#i-host"/></svg>Hosts<span class="n" data-count="host"></span></button>
+  <button class="item" data-v="libs"><svg class="i"><use href="#i-lib"/></svg>Libraries<span class="n" data-count="lib"></span></button>
+  <h4>Explore</h4>
+  <button class="item" data-v="analysis"><svg class="i"><use href="#i-agent"/></svg>Agent analysis<span class="n" data-count="analysis"></span></button>
+  <button class="item" data-v="search"><svg class="i"><use href="#i-search"/></svg>Search code</button>
+  <button class="item" data-v="activity"><svg class="i"><use href="#i-activity"/></svg>Imports &amp; jobs<span class="n" data-count="imports"></span></button>
+  <h4>jsmin</h4>
+  <button class="item" data-v="projects"><svg class="i"><use href="#i-folder"/></svg>All projects<span class="n" data-count="projects"></span></button>
+  <button class="item" data-v="doctor"><svg class="i"><use href="#i-tools"/></svg>Tools check</button>
+  <div class="foot" id="navfoot">Local only</div>
+</nav>
+
+<div class="shell">
+  <div class="bar">
+    <div class="crumbs">
+      <b id="crumb">Overview</b>
+      <span class="scopechip" id="scopechip" title="Hosts whose bodies jsmin stores" hidden><svg class="i"><use href="#i-scope"/></svg><span id="scopetext"></span><button data-open="dlg-scope">Edit scope</button></span>
+    </div>
+    <div class="acts" id="acts">
+      <button class="btn rec" data-open="dlg-record" title="Open Chrome as a role and keep what it loads"><svg class="i"><use href="#i-record"/></svg>Record</button>
+      <button class="btn" data-open="dlg-import" title="Burp XML, HAR, folder, APK or mask scan JSON"><svg class="i"><use href="#i-import"/></svg>Import</button>
+      <button class="btn" data-open="dlg-fetch" title="Download static files the stored code names"><svg class="i"><use href="#i-fetch"/></svg>Fetch <span class="tag" id="fetchtag" hidden></span></button>
+      <button class="btn" data-open="dlg-export" title="OpenAPI for atz, wordlists, HTML report"><svg class="i"><use href="#i-export"/></svg>Export</button>
+      <button class="btn ghost" id="reload" aria-label="Read the project again" title="Read the project again (an agent or the CLI may have changed it)"><svg class="i"><use href="#i-refresh"/></svg></button>
+      <button class="btn ghost" id="theme" aria-label="Switch light or dark theme" title="Switch light or dark theme"><svg class="i"><use href="#i-moon"/></svg></button>
+    </div>
+  </div>
+  <main id="main" tabindex="-1"></main>
+</div>
+
+<footer class="status" id="status">
+  <span class="dot" aria-hidden="true"></span>
+  <span id="stext">Loading…</span>
+  <span class="stat" id="sstat"></span>
+  <button class="btn small" id="sstop" hidden>Stop</button>
+</footer>
+
+<aside class="drawer" id="drawer" aria-label="Detail" aria-hidden="true"></aside>
+
+<dialog id="dlg-record" aria-labelledby="rec-h">
+  <form method="dialog" id="f-record">
+  <header><h2 id="rec-h"><svg class="i ic-rec"><use href="#i-record"/></svg>Record a browsing session</h2>
+  <p>Chrome opens with this role's own profile, so a login made once is kept. You use the app; jsmin keeps the scripts it runs and the requests it sends.</p></header>
+  <div class="body">
+    <div class="steps"><div><b>1. Start</b>Chrome opens in a window named after the role.</div><div><b>2. Use the app</b>Log in if needed, then open the features you want covered.</div><div><b>3. Stop</b>Close Chrome or press Stop. New findings appear here.</div></div>
+    <div class="field"><label for="rrole">Role</label>
+      <select id="rrole" class="roleselect"></select>
+      <input type="text" id="rrole-new" class="newrole" placeholder="Name of the new role, e.g. manager" hidden>
+      <div class="hint">One role per login. "anon" means logged out: if jsmin sees a login while recording as anon, it warns you.</div></div>
+    <div class="field"><label for="rproxy">Proxy</label>
+      <input type="text" id="rproxy" placeholder="127.0.0.1:8080" autocomplete="off">
+      <div class="hint">Optional. Set it to your Burp listener to see the same traffic in Burp.</div></div>
+    <details class="more"><summary>Use another browser</summary>
+      <div class="field"><label for="rchrome">Path to chrome.exe</label><input type="text" id="rchrome" placeholder="Installed Chrome" autocomplete="off">
+      <div class="hint">For example Burp's Chromium. Empty uses the installed Chrome.</div></div></details>
+    <div class="err" id="rec-err" hidden></div>
+  </div>
+  <footer><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="startrec" value="ok"><svg class="i"><use href="#i-record"/></svg>Start recording</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-import" aria-labelledby="imp-h">
+  <form method="dialog" id="f-import">
+  <header><h2 id="imp-h"><svg class="i"><use href="#i-import"/></svg>Import</h2><p>Add traffic or code you already have. Importing the same file twice adds nothing.</p></header>
+  <div class="body">
+    <label class="drop" id="drop" tabindex="0"><input type="file" id="ifile" accept=".har,.xml,.apk,.json" hidden><b>Drop a file here or click to choose one</b><br><span id="dropname">Burp "Save items" XML, a HAR file, an APK or a mask scan JSON</span></label>
+    <div class="field"><label for="ipath">Or a path on this machine</label>
+      <input type="text" id="ipath" placeholder="E:\engagements\client\history.xml" autocomplete="off">
+      <div class="hint">A folder of scripts works too. Split APKs next to the APK are added too.</div></div>
+    <div class="grid-2">
+      <div class="field"><label for="irole">Role of this data</label><select id="irole" class="roleselect"></select>
+        <input type="text" id="irole-new" class="newrole" placeholder="Name of the new role" hidden></div>
+      <div class="field"><label for="isector">Sector</label><select id="isector"><option value="web">Web</option><option value="android">Android</option></select>
+        <div class="hint">APK and mask scan files are always Android.</div></div>
+    </div>
+    <div class="err" id="imp-err" hidden></div>
+  </div>
+  <footer><span class="left">Runs in the background. Progress shows at the bottom.</span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="doimport" value="ok">Import</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-fetch" aria-labelledby="fet-h">
+  <form method="dialog" id="f-fetch">
+  <header><h2 id="fet-h"><svg class="i"><use href="#i-fetch"/></svg>Download static files</h2><p>Gets scripts, source maps and manifests whose names appear in stored code. Only GET, only from in-scope hosts, no cookies. Nothing else is sent.</p></header>
+  <div class="body">
+    <div class="info" id="fetchinfo">Reading the plan…</div>
+    <div class="planlist" id="planlist" hidden><table><thead><tr><th>File</th><th>Named in</th></tr></thead><tbody id="planrows"></tbody></table></div>
+    <div class="grid-2">
+      <div class="field"><label for="fproxy">Proxy</label><input type="text" id="fproxy" placeholder="127.0.0.1:8080 (optional)" autocomplete="off"></div>
+      <div class="field"><label for="fdelay">Pause between files</label><select id="fdelay"><option value="250">0.25 s</option><option value="500" selected>0.5 s</option><option value="1000">1 s</option><option value="2000">2 s</option></select></div>
+    </div>
+    <div class="err" id="fet-err" hidden></div>
+  </div>
+  <footer><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="dofetch" value="ok" disabled>Download</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-export" aria-labelledby="exp-h">
+  <form method="dialog" id="f-export">
+  <header><h2 id="exp-h"><svg class="i"><use href="#i-export"/></svg>Export</h2><p>Save findings for other tools. Your browser saves the file to its downloads folder.</p></header>
+  <div class="body">
+    <div class="choices">
+      <label class="choice"><input type="radio" name="fmt" value="openapi" checked><span><b>OpenAPI for atz</b><small>Endpoints with methods and parameters, ready for authorization tests.</small></span></label>
+      <label class="choice"><input type="radio" name="fmt" value="report"><span><b>HTML report</b><small>One static page to read offline or keep with your notes.</small></span></label>
+      <label class="choice"><input type="radio" name="fmt" value="wordlist"><span><b>Path wordlist</b><small>One path per line, for fuzzing tools.</small></span></label>
+      <label class="choice"><input type="radio" name="fmt" value="params"><span><b>Parameter wordlist</b><small>One parameter name per line.</small></span></label>
+    </div>
+    <div class="field" id="ewhich-f"><label for="ewhich">Which endpoints</label><select id="ewhich"></select></div>
+    <div class="field" id="ebase-f"><label for="ebase">Base URL</label><input type="text" id="ebase" autocomplete="off">
+      <div class="hint">atz sends every request to this base. Paths with an unknown origin are put on it and tagged origin-unknown.</div></div>
+    <div class="err" id="exp-err" hidden></div>
+  </div>
+  <footer><span class="left" id="exppreview"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="doexport" value="ok">Save file</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-scope" aria-labelledby="sco-h">
+  <form method="dialog" id="f-scope">
+  <header><h2 id="sco-h"><svg class="i"><use href="#i-scope"/></svg>Edit scope</h2><p>jsmin stores bodies only from these hosts, and fetch only downloads from them. Use *.example.com to include subdomains.</p></header>
+  <div class="body">
+    <div class="field"><label for="hostin">Hosts in scope</label>
+      <div class="hostchips" id="hostchips"><input id="hostin" placeholder="Add a host and press Enter" autocomplete="off"></div></div>
+    <div class="warn"><b>What changes</b><br>Endpoints on hosts you remove leave the default views. Relative paths may join a different origin, so some entries get a new identity and their change history starts over. Hosts you add only show what comes in from now on: their bodies were never stored.</div>
+    <div class="err" id="sco-err" hidden></div>
+  </div>
+  <footer><span class="left" id="scopepreview"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="savescope" value="ok">Save scope</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-new" aria-labelledby="new-h">
+  <form method="dialog" id="f-new">
+  <header><h2 id="new-h"><svg class="i"><use href="#i-folder"/></svg>New project</h2><p>One project per engagement. You can change the scope later.</p></header>
+  <div class="body">
+    <div class="field"><label for="pname">Name</label><input type="text" id="pname" placeholder="client-web" autocomplete="off"><div class="hint">Letters, digits, dots, dashes and underscores. It becomes the folder name.</div></div>
+    <div class="field"><label for="pscope">Hosts in scope</label><input type="text" id="pscope" placeholder="app.example.com, *.api.example.com" autocomplete="off"></div>
+    <div class="err" id="new-err" hidden></div>
+  </div>
+  <footer><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="createp" value="ok">Create project</button></footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-delete" aria-labelledby="del-h">
+  <form method="dialog" id="f-delete">
+  <header><h2 id="del-h"><svg class="i"><use href="#i-trash"/></svg>Delete project <span id="delname"></span></h2><p>This removes its folder for good: the ledger, every stored script and request (with the cookies and tokens they carry), the Chrome profiles of its roles, agent analyses and notes. It cannot be undone.</p></header>
+  <div class="body">
+    <div class="field"><label for="delconfirm">Type the project name to confirm</label><input type="text" id="delconfirm" autocomplete="off" spellcheck="false"><div class="hint" id="delpath"></div></div>
+    <div class="err" id="del-err" hidden></div>
+  </div>
+  <footer><button type="button" class="btn" data-close>Cancel</button><button class="btn danger-fill" id="dodelete" value="ok" disabled>Delete for good</button></footer>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

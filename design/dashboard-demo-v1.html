@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsmin — dashboard demo</title>
+<!-- Design demo only: static, fake data (OWASP Juice Shop lab). The real UI keeps JS in a separate file under CSP. -->
+<style>
+:root {
+  --ground: #F2F4F6;
+  --sheet: #FFFFFF;
+  --ink: #1E2A36;
+  --ink-2: #5A6774;
+  --rule: #D6DDE4;
+  --new: #00836F;
+  --changed: #A86A00;
+  --high: #7A3FB0;
+  --secret: #B3261E;
+  --focus: #2B6CB0;
+  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --code: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 14px/1.45 var(--ui); color: var(--ink); background: var(--ground); display: grid; grid-template-rows: auto 1fr auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+code, .mono { font-family: var(--code); font-size: 13px; }
+
+/* top bar */
+.top { display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: var(--ink); color: #E8EDF2; }
+.brand { font-weight: 650; font-size: 16px; letter-spacing: -0.01em; }
+.top select { background: #2C3B4A; border: 1px solid #44566A; color: #fff; border-radius: 4px; padding: 3px 6px; }
+.tabs { display: flex; gap: 2px; margin-left: 8px; }
+.tabs button { background: none; border: 0; color: #B9C6D2; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: #fff; background: #33475B; }
+.actions { margin-left: auto; display: flex; gap: 6px; }
+.btn { border: 1px solid var(--rule); background: var(--sheet); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+.btn:hover { border-color: var(--ink-2); }
+.btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+.top .btn { background: #2C3B4A; border-color: #44566A; color: #fff; }
+.top .btn:hover { border-color: #9FB0C1; }
+
+/* layout */
+.page { display: grid; grid-template-columns: 220px 1fr; min-height: 0; }
+.rail { border-right: 1px solid var(--rule); padding: 14px 14px; overflow: auto; }
+.rail h3 { font-size: 12px; font-weight: 600; color: var(--ink-2); margin: 16px 0 6px; }
+.rail h3:first-child { margin-top: 0; }
+.rail label { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.rail .count { margin-left: auto; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rail select, .rail input[type=search] { width: 100%; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sheet); }
+main { overflow: auto; min-width: 0; }
+.view { display: none; padding: 18px 22px 40px; }
+.view.on { display: block; }
+h1 { font-size: 20px; font-weight: 650; margin: 0 0 2px; letter-spacing: -0.01em; }
+.sub { color: var(--ink-2); margin: 0 0 18px; }
+h2 { font-size: 15px; font-weight: 650; margin: 26px 0 8px; }
+
+/* ledger table */
+table { border-collapse: collapse; width: 100%; background: var(--sheet); border: 1px solid var(--rule); }
+th { text-align: left; font-weight: 600; font-size: 12px; color: var(--ink-2); padding: 6px 10px; border-bottom: 1px solid var(--rule); background: #F8FAFB; position: sticky; top: 0; }
+td { padding: 5px 10px; border-bottom: 1px solid #EBEFF3; vertical-align: middle; }
+tr.row { cursor: pointer; }
+tr.row:hover td { background: #F6F9FC; }
+tr.row.sel td { background: #EAF2FB; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* the margin: one mark per row, the ledger's tick */
+td.margin { width: 34px; padding: 0; border-right: 1px solid var(--rule); text-align: center; font-size: 12px; font-weight: 700; }
+.m-new { color: var(--new); box-shadow: inset 3px 0 0 var(--new); }
+.m-changed { color: var(--changed); box-shadow: inset 3px 0 0 var(--changed); }
+.m-high { color: var(--high); box-shadow: inset 3px 0 0 var(--high); }
+
+/* path tree */
+.seg { font-family: var(--code); font-size: 13px; white-space: nowrap; }
+.seg .fold { display: inline-block; width: 14px; color: var(--ink-2); cursor: pointer; user-select: none; }
+.seg .dim { color: var(--ink-2); }
+.seg .ph { color: var(--high); }
+tr.branch td { color: var(--ink-2); }
+tr.ignored .seg { color: #9AA6B2; text-decoration: line-through; }
+
+/* role strip: the memorable element */
+th.role, td.role { width: 64px; text-align: center; padding-left: 0; padding-right: 0; }
+td.role { border-left: 1px dashed #E3E8ED; }
+.cell { display: inline-flex; gap: 3px; align-items: center; height: 14px; }
+.loaded { width: 10px; height: 10px; background: var(--ink-2); border-radius: 1px; }
+.called { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.only .loaded, .only .called { background: var(--high); }
+.methods span { font-family: var(--code); font-size: 11px; padding: 0 4px; border: 1px solid var(--rule); border-radius: 3px; margin-right: 3px; }
+.methods .w { border-color: #E6C9C7; color: var(--secret); }
+.legend { display: flex; gap: 18px; color: var(--ink-2); font-size: 12px; margin: 0 0 10px; align-items: center; flex-wrap: wrap; }
+.legend .cell { vertical-align: -1px; margin-right: 4px; }
+
+/* overview */
+.since { display: grid; grid-template-columns: repeat(4, max-content); gap: 0 40px; margin: 6px 0 8px; }
+.since div { padding: 2px 0; }
+.since b { font-size: 26px; font-weight: 600; display: block; font-variant-numeric: tabular-nums; }
+.since a { color: inherit; }
+.since .n b { color: var(--new); } .since .c b { color: var(--changed); } .since .h b { color: var(--high); }
+.imports { background: var(--sheet); border: 1px solid var(--rule); padding: 12px 14px; max-width: 760px; }
+.imports svg { display: block; width: 100%; height: 120px; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 980px; }
+
+/* drawer */
+.drawer { position: fixed; top: 44px; right: 0; bottom: 34px; width: min(520px, 100%); background: var(--sheet); border-left: 1px solid var(--rule); box-shadow: -8px 0 24px rgba(30,42,54,.08); padding: 16px 18px; overflow: auto; transform: translateX(100%); transition: transform .18s ease-out; }
+.drawer.open { transform: none; }
+.drawer h2 { margin-top: 18px; }
+.drawer .id { font-family: var(--code); font-size: 14px; word-break: break-all; margin: 0 0 10px; }
+.close { position: absolute; top: 10px; right: 12px; }
+dl.attrs { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; margin: 0; }
+dt { color: var(--ink-2); }
+dd { margin: 0; }
+ins { text-decoration: none; background: #DFF3EF; color: var(--new); padding: 0 3px; border-radius: 2px; }
+del { background: #F7E6E4; color: var(--secret); padding: 0 3px; border-radius: 2px; }
+pre.ev { background: #F6F8FA; border: 1px solid var(--rule); padding: 8px 10px; white-space: pre-wrap; word-break: break-all; font: 12.5px/1.5 var(--code); margin: 6px 0 2px; }
+pre.ev mark { background: #FFF1C2; color: inherit; outline: 1px solid #E8CF7A; }
+.evsrc { color: var(--ink-2); font-size: 12px; margin-bottom: 10px; }
+.triage { display: flex; gap: 6px; margin: 8px 0; }
+.triage .btn[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+textarea { width: 100%; min-height: 54px; border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; }
+
+/* secrets */
+.secretval { font-family: var(--code); color: var(--secret); word-break: break-all; }
+
+/* job bar */
+.job { display: flex; align-items: center; gap: 14px; padding: 6px 16px; border-top: 1px solid var(--rule); background: var(--sheet); font-size: 13px; min-height: 34px; }
+.job .live { width: 8px; height: 8px; border-radius: 50%; background: var(--secret); }
+.job.idle .live { background: var(--rule); }
+.job .stat { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) { .job:not(.idle) .live { animation: pulse 1.4s ease-in-out infinite; } }
+@keyframes pulse { 50% { opacity: .35; } }
+
+/* dialogs */
+dialog { border: 1px solid var(--rule); border-radius: 6px; padding: 18px 20px; width: min(560px, 94vw); color: var(--ink); }
+dialog::backdrop { background: rgba(30,42,54,.35); }
+dialog h2 { margin-top: 0; }
+dialog .row2 { display: grid; grid-template-columns: 110px 1fr; gap: 8px 10px; align-items: center; margin: 10px 0; }
+dialog input[type=text] { width: 100%; padding: 5px 7px; border: 1px solid var(--rule); border-radius: 4px; }
+dialog .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.warn { border-left: 3px solid var(--changed); background: #FBF4E6; padding: 8px 10px; margin: 10px 0; }
+.plan { max-height: 220px; overflow: auto; border: 1px solid var(--rule); margin: 8px 0; }
+.plan div { font: 12.5px/1.6 var(--code); padding: 0 8px; border-bottom: 1px solid #EEF1F4; }
+.muted { color: var(--ink-2); }
+
+@media (max-width: 860px) {
+  .page { grid-template-columns: 1fr; }
+  .rail { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .tabs { overflow-x: auto; }
+  .actions { display: none; }
+  .split { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="brand">jsmin</span>
+  <select aria-label="Project" id="project">
+    <option>lab-juice</option><option>lab-ledger2</option><option>+ New project…</option>
+  </select>
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="false" data-v="projects">Projects</button>
+    <button role="tab" aria-selected="true" data-v="overview">Overview</button>
+    <button role="tab" aria-selected="false" data-v="endpoints">Endpoints</button>
+    <button role="tab" aria-selected="false" data-v="secrets">Secrets</button>
+    <button role="tab" aria-selected="false" data-v="hosts">Hosts &amp; libs</button>
+    <button role="tab" aria-selected="false" data-v="search">Search code</button>
+  </nav>
+  <div class="actions">
+    <button class="btn" data-open="dlg-record">Record</button>
+    <button class="btn" data-open="dlg-import">Import</button>
+    <button class="btn" data-open="dlg-fetch">Fetch</button>
+    <button class="btn" data-open="dlg-export">Export</button>
+  </div>
+</header>
+
+<div class="page">
+  <aside class="rail" aria-label="Filters">
+    <h3>Show</h3>
+    <select aria-label="Since">
+      <option>Everything</option><option selected>New since last import</option><option>Changed since last import</option><option>Not seen for 30 days</option>
+    </select>
+    <h3>Compare roles</h3>
+    <label>Seen as <select style="width:auto;margin-left:auto"><option>admin</option><option>customer</option></select></label>
+    <label>not as <select style="width:auto;margin-left:auto"><option>customer</option><option>anon</option></select></label>
+    <h3>Status</h3>
+    <label><input type="checkbox" checked> New <span class="count">16</span></label>
+    <label><input type="checkbox" checked> Seen <span class="count">131</span></label>
+    <label><input type="checkbox"> Ignored <span class="count">30</span></label>
+    <h3>Kind</h3>
+    <label><input type="checkbox" checked> Endpoints <span class="count">100</span></label>
+    <label><input type="checkbox" checked> Params <span class="count">24</span></label>
+    <label><input type="checkbox" checked> Routes <span class="count">44</span></label>
+    <label><input type="checkbox" checked> Secrets <span class="count">2</span></label>
+    <label><input type="checkbox" checked> Hosts <span class="count">7</span></label>
+    <label><input type="checkbox" checked> Libraries <span class="count">2</span></label>
+    <h3>Find</h3>
+    <input type="search" placeholder="Path, host, name…" aria-label="Find">
+  </aside>
+
+  <main>
+    <!-- Projects -->
+    <section class="view" id="v-projects">
+      <h1>Projects</h1>
+      <p class="sub">Each project keeps its own ledger, scope and browser profiles.</p>
+      <table>
+        <thead><tr><th>Project</th><th>Scope</th><th class="num">Entities</th><th class="num">New since last import</th><th>Roles</th><th>Last import</th></tr></thead>
+        <tbody>
+          <tr class="row"><td><b>lab-juice</b></td><td class="mono">127.0.0.1:3000</td><td class="num">177</td><td class="num" style="color:var(--new)">16</td><td>anon, customer, admin</td><td>Record as admin, today 01:12</td></tr>
+          <tr class="row"><td><b>lab-ledger2</b></td><td class="mono">127.0.0.1:3000</td><td class="num">204</td><td class="num" style="color:var(--new)">23</td><td>fetch</td><td>Fetch, yesterday 22:40</td></tr>
+          <tr class="row"><td><b>crapi-local</b></td><td class="mono">crapi.local</td><td class="num">0</td><td class="num">–</td><td>–</td><td>Created, nothing imported yet</td></tr>
+        </tbody>
+      </table>
+      <p><button class="btn primary" data-open="dlg-new">New project</button></p>
+    </section>
+
+    <!-- Overview -->
+    <section class="view on" id="v-overview">
+      <h1>lab-juice</h1>
+      <p class="sub">Scope 127.0.0.1:3000 <button class="btn" data-open="dlg-scope" style="padding:0 8px;margin-left:6px">Edit scope</button></p>
+
+      <h2>Since the last import (record as admin, today 01:12)</h2>
+      <div class="since">
+        <div class="n"><b>16</b><a href="#" data-v="endpoints">new entities</a></div>
+        <div class="c"><b>9</b><a href="#" data-v="endpoints">changed</a></div>
+        <div class="h"><b>26</b><a href="#" data-v="endpoints">seen as admin, not as customer</a></div>
+        <div><b>2</b><a href="#" data-v="secrets">secrets</a></div>
+      </div>
+
+      <div class="split">
+        <div>
+          <h2>New entities per import</h2>
+          <div class="imports">
+            <svg viewBox="0 0 600 120" role="img" aria-label="New entities per import: 132, 38, 0, 0, 0, 16">
+              <g font-family="Segoe UI, system-ui" font-size="11" fill="#5A6774">
+                <line x1="0" y1="96" x2="600" y2="96" stroke="#D6DDE4"/>
+                <rect x="20" y="10" width="56" height="86" fill="#1E2A36"/><text x="48" y="112" text-anchor="middle">record anon</text><text x="48" y="7" text-anchor="middle" fill="#1E2A36">132</text>
+                <rect x="120" y="71" width="56" height="25" fill="#1E2A36"/><text x="148" y="112" text-anchor="middle">record customer</text><text x="148" y="67" text-anchor="middle" fill="#1E2A36">38</text>
+                <rect x="220" y="95" width="56" height="1" fill="#1E2A36"/><text x="248" y="112" text-anchor="middle">reanalyze a10</text><text x="248" y="91" text-anchor="middle">0</text>
+                <rect x="320" y="95" width="56" height="1" fill="#1E2A36"/><text x="348" y="112" text-anchor="middle">reanalyze a11</text><text x="348" y="91" text-anchor="middle">0</text>
+                <rect x="420" y="95" width="56" height="1" fill="#1E2A36"/><text x="448" y="112" text-anchor="middle">reanalyze a13</text><text x="448" y="91" text-anchor="middle">0</text>
+                <rect x="520" y="86" width="56" height="10" fill="#00836F"/><text x="548" y="112" text-anchor="middle">record admin</text><text x="548" y="82" text-anchor="middle" fill="#00836F">16</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div>
+          <h2>Roles</h2>
+          <table>
+            <thead><tr><th>Role</th><th class="num">Scripts</th><th class="num">Requests</th><th>Last recorded</th></tr></thead>
+            <tbody>
+              <tr><td>anon</td><td class="num">21</td><td class="num">116</td><td>12 Dec</td></tr>
+              <tr><td>customer</td><td class="num">22</td><td class="num">72</td><td>14 Dec</td></tr>
+              <tr><td>admin</td><td class="num">23</td><td class="num">237</td><td>today</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Endpoints: path tree with role strip -->
+    <section class="view" id="v-endpoints">
+      <h1>Endpoints</h1>
+      <p class="sub">93 endpoints on 127.0.0.1:3000 and 7 with an unknown origin. Candidates from client code and traffic, not verified.</p>
+      <div class="legend">
+        <span><span class="cell"><span class="loaded"></span></span>code that mentions it was loaded</span>
+        <span><span class="cell"><span class="called"></span></span>the app called it</span>
+        <span style="color:var(--new)"><b>N</b> new</span>
+        <span style="color:var(--changed)"><b>Δ</b> changed</span>
+        <span style="color:var(--high)"><b>↑</b> admin only, so far</span>
+      </div>
+      <table id="tree">
+        <thead><tr><th></th><th>Path</th><th>Methods</th><th class="role">anon</th><th class="role">customer</th><th class="role">admin</th><th class="num">Params</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- Secrets -->
+    <section class="view" id="v-secrets">
+      <h1>Secrets</h1>
+      <p class="sub">Values are shown as found. Keys that ship to every browser by design are marked public.</p>
+      <table>
+        <thead><tr><th></th><th>Type</th><th>Value</th><th>Found in</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr class="row"><td class="margin m-new">N</td><td>url_credential</td><td class="secretval">apikey=8f3a1c77e02b44d9</td><td class="mono">main.js</td><td>new</td></tr>
+          <tr class="row"><td class="margin"></td><td>gcp_api_key <span class="muted">(public)</span></td><td class="secretval">AIzaSyD-EXAMPLE-ONLY-xxxxxxxxxxxxxxx</td><td class="mono">vendor.js</td><td>seen</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Hosts & libs -->
+    <section class="view" id="v-hosts">
+      <h1>Hosts &amp; libraries</h1>
+      <div class="split">
+        <div>
+          <h2>Hosts</h2>
+          <table>
+            <thead><tr><th>Host</th><th>Kind</th><th class="num">URLs</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">127.0.0.1</td><td>in scope</td><td class="num">93</td></tr>
+              <tr><td class="mono">staging-api.example.internal</td><td style="color:var(--changed)">staging</td><td class="num">2</td></tr>
+              <tr><td class="mono">juice-bucket.s3.amazonaws.com</td><td style="color:var(--secret)">cloud bucket</td><td class="num">1</td></tr>
+              <tr><td class="mono">cdnjs.cloudflare.com</td><td class="muted">third party</td><td class="num">4</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h2>Libraries</h2>
+          <table>
+            <thead><tr><th>Name</th><th>Versions</th></tr></thead>
+            <tbody>
+              <tr><td>angular</td><td class="mono">20.2.4, 22.2.3</td></tr>
+              <tr><td>jquery</td><td class="mono">2.2.4</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search -->
+    <section class="view" id="v-search">
+      <h1>Search code</h1>
+      <p class="sub">Regular expression over every stored script and request. Results show 400 bytes around each match.</p>
+      <p><input type="text" value="localStorage\.(get|set)Item\(&quot;token" class="mono" style="width:min(520px,100%);padding:5px 7px;border:1px solid var(--rule);border-radius:4px"> <button class="btn primary">Search</button></p>
+      <p class="muted">3 matches in 2 files</p>
+      <pre class="ev">…this.cookieService.put("token",e.authentication.token),<mark>localStorage.setItem("token</mark>",e.authentication.token),this.userService.isLoggedIn.next(!0)…</pre>
+      <div class="evsrc">main.js, byte 1 204 331, loaded as anon, customer, admin</div>
+      <pre class="ev">…canActivate(){return <mark>localStorage.getItem("token</mark>")?!0:(this.router.navigate(["403"]),!1)}…</pre>
+      <div class="evsrc">main.js, byte 1 311 090</div>
+    </section>
+  </main>
+</div>
+
+<footer class="job idle" id="job">
+  <span class="live" aria-hidden="true"></span>
+  <span id="jobtext">Nothing running.</span>
+  <span class="stat" id="jobstat"></span>
+  <button class="btn" id="jobstop" hidden>Stop recording</button>
+</footer>
+
+<!-- Detail drawer -->
+<aside class="drawer" id="drawer" aria-label="Entity detail">
+  <button class="btn close" id="dclose">Close</button>
+  <div class="muted">Endpoint</div>
+  <p class="id" id="did">http://127.0.0.1:3000/rest/user/authentication-details</p>
+  <div class="triage" role="group" aria-label="Triage">
+    <button class="btn" aria-pressed="true">New</button>
+    <button class="btn" aria-pressed="false">Seen</button>
+    <button class="btn" aria-pressed="false">Ignore</button>
+  </div>
+  <textarea aria-label="Note" placeholder="Note for this entity, kept across imports"></textarea>
+
+  <h2>Attributes</h2>
+  <dl class="attrs">
+    <dt>Methods</dt><dd><code>GET</code></dd>
+    <dt>Params</dt><dd><code>id</code> <ins>+ email</ins> <ins>+ role</ins></dd>
+    <dt>Content types</dt><dd class="muted">none seen</dd>
+    <dt>Confidence</dt><dd>0.90, the app called it</dd>
+    <dt>Interest</dt><dd>0.75, admin only</dd>
+    <dt>Roles</dt><dd>loaded as customer, admin; called as admin</dd>
+    <dt>First seen</dt><dd>record as admin, today 01:12</dd>
+  </dl>
+
+  <h2>Evidence</h2>
+  <pre class="ev">GET /rest/user/authentication-details HTTP/1.1
+Host: 127.0.0.1:3000
+<mark>Authorization: Bearer eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdGF0dXMi…</mark>
+Cookie: language=en; token=eyJ0eXAiOiJKV1Qi…</pre>
+  <div class="evsrc">Observed request, recorded as admin</div>
+  <pre class="ev">…getAuthenticationDetails(){return this.http.get(this.hostServer+"<mark>/rest/user/authentication-details</mark>").pipe(map(e=>e.data))}…</pre>
+  <div class="evsrc">main.js, byte 1 288 410. <a href="#">Open 2 KB around it</a></div>
+  <p><button class="btn">Copy as curl</button> <button class="btn">Copy path</button></p>
+</aside>
+
+<!-- Dialogs -->
+<dialog id="dlg-record">
+  <h2>Record a browsing session</h2>
+  <p class="muted">Chrome opens with this role's own profile. You browse; jsmin keeps the scripts and requests it sees. Close Chrome or press Stop to finish.</p>
+  <div class="row2">
+    <label for="rrole">Role</label><select id="rrole"><option>anon</option><option>customer</option><option selected>admin</option><option>+ new role…</option></select>
+    <label for="rproxy">Proxy</label><input type="text" id="rproxy" placeholder="127.0.0.1:8080 (optional, for Burp)">
+  </div>
+  <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="startrec">Start recording</button></div>
+</dialog>
+
+<dialog id="dlg-import">
+  <h2>Import</h2>
+  <p class="muted">Burp "Save items" XML, a HAR file, a folder of scripts, or an APK (its split APKs in the same folder are added).</p>
+  <div class="row2">
+    <label for="ipath">Path</label><input type="text" id="ipath" placeholder="E:\engagements\x\history.xml">
+    <label for="irole">Role</label><select id="irole"><option>anon</option><option>customer</option><option>admin</option></select>
+  </div>
+  <p class="muted">Or drop a HAR / XML file on this window.</p>
+  <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" data-close>Import</button></div>
+</dialog>
+
+<dialog id="dlg-fetch">
+  <h2>Fetch static files</h2>
+  <p class="muted">Downloads scripts, source maps and manifests that stored code names, from in-scope hosts only, with GET. Nothing else is sent.</p>
+  <div id="fplan">
+    <p><b>18 files</b> to download from 127.0.0.1:3000, 500 ms apart.</p>
+    <div class="plan">
+      <div>GET /main.js</div><div>GET /polyfills.js</div><div>GET /runtime.js</div><div>GET /chunk-4FZK2Q7B.js</div><div>GET /chunk-7HX3N2ZA.js</div><div>GET /chunk-ABQ4DD3L.js</div><div>GET /chunk-C2LPX6MU.js</div><div>GET /main.js.map</div><div class="muted">… 10 more</div>
+    </div>
+  </div>
+  <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" data-close>Download 18 files</button></div>
+</dialog>
+
+<dialog id="dlg-export">
+  <h2>Export</h2>
+  <div class="row2">
+    <label for="efmt">Format</label><select id="efmt"><option>OpenAPI for atz</option><option>Wordlist (paths)</option><option>Wordlist (params)</option><option>HTML report</option></select>
+    <label for="ebase">Base URL</label><input type="text" id="ebase" value="http://127.0.0.1:3000">
+    <label for="erole">Only</label><select id="erole"><option>All endpoints</option><option>Seen as admin, not as customer</option></select>
+  </div>
+  <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" data-close>Download</button></div>
+</dialog>
+
+<dialog id="dlg-scope">
+  <h2>Edit scope</h2>
+  <div class="row2"><label for="scope">Hosts</label><input type="text" id="scope" value="127.0.0.1:3000" class="mono"></div>
+  <div class="warn">Changing scope changes which endpoints count as in scope and which origin relative paths join. Some entities get a new identity, so their "changed" history starts over. Bodies of hosts that were out of scope were never stored and will not appear.</div>
+  <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" data-close>Save scope</button></div>
+</dialog>
+
+<dialog id="dlg-new">
+  <h2>New project</h2>
+  <div class="row2">
+    <label for="pname">Name</label><input type="text" id="pname" placeholder="client-web">
+    <label for="pscope">Scope</label><input type="text" id="pscope" placeholder="app.example.com, *.api.example.com">
+  </div>
+  <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" data-close>Create project</button></div>
+</dialog>
+
+<script>
+// Demo data: Juice Shop lab paths. Roles: L = code loaded, C = called, "" = not seen.
+const rows = [
+  {d:0, p:"/api", b:1},
+  {d:1, p:"/Addresss/{}", m:["GET","PUT","DELETE"], r:["","LC","L"], n:3, mark:"changed"},
+  {d:1, p:"/BasketItems", m:["POST"], r:["","LC","LC"], n:3, mark:"changed"},
+  {d:1, p:"/Cards/{}", m:["GET","DELETE"], r:["","L","L"], n:1},
+  {d:1, p:"/Feedbacks/{}", m:["DELETE"], r:["","L","LC"], n:0, mark:"high", only:[2]},
+  {d:1, p:"/Products/{}", m:["GET","PUT"], r:["L","L","L"], n:0, mark:"changed"},
+  {d:1, p:"/Quantitys/{}", m:["PUT"], r:["","","L"], n:1, mark:"high", only:[2]},
+  {d:1, p:"/Users/{}", m:["GET"], r:["","","LC"], n:0, mark:"high", only:[2]},
+  {d:0, p:"/rest", b:1},
+  {d:1, p:"/basket/{}/checkout", m:["POST"], r:["","LC","L"], n:3, mark:"changed"},
+  {d:1, p:"/chat", m:["POST"], r:["L","LC","L"], n:1, mark:"new"},
+  {d:1, p:"/products/search", m:["GET"], r:["LC","LC","LC"], n:1},
+  {d:1, p:"/user", b:1},
+  {d:2, p:"/authentication-details", m:["GET"], r:["","L","LC"], n:2, mark:"high", only:[2], sel:1},
+  {d:2, p:"/change-password", m:["GET"], r:["L","LC","L"], n:3},
+  {d:2, p:"/login", m:["POST"], r:["LC","LC","LC"], n:2, mark:"changed"},
+  {d:2, p:"/reset-password", m:["POST"], r:["L","L","L"], n:3},
+  {d:1, p:"/track-order/5267-546c30e64727c128", m:["GET"], r:["","LC",""], n:0, ign:1},
+  {d:0, p:"/snippets/{}", m:["GET"], r:["","","LC"], n:0, mark:"high", only:[2]},
+];
+const marks = {new:["N","m-new"], changed:["Δ","m-changed"], high:["↑","m-high"]};
+const tb = document.querySelector("#tree tbody");
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const stack = [];
+for (const r of rows) {
+  stack.length = r.d;
+  const full = stack.join("") + r.p;
+  stack.push(r.p);
+  const tr = document.createElement("tr");
+  const seg = esc(r.p).replace(/\{\}/g, '<span class="ph">{}</span>');
+  const pad = `padding-left:${10 + r.d * 18}px`;
+  if (r.b) {
+    tr.className = "branch";
+    tr.innerHTML = `<td class="margin"></td><td><span class="seg" style="${pad}"><span class="fold">▾</span>${seg}</span></td><td colspan="5"></td>`;
+  } else {
+    const [mk, mc] = marks[r.mark] || ["", ""];
+    tr.className = "row" + (r.sel ? " sel" : "") + (r.ign ? " ignored" : "");
+    const roles = r.r.map((v, i) => `<td class="role"><span class="cell${(r.only||[]).includes(i) ? " only" : ""}">${v.includes("L") ? '<span class="loaded" title="code loaded"></span>' : ""}${v.includes("C") ? '<span class="called" title="called"></span>' : ""}</span></td>`).join("");
+    const ms = r.m.map(m => `<span class="${m === "GET" ? "" : "w"}">${m}</span>`).join("");
+    tr.innerHTML = `<td class="margin ${mc}">${mk}</td><td><span class="seg" style="${pad}"><span class="fold"></span>${seg}</span></td><td class="methods">${ms}</td>${roles}<td class="num">${r.n || ""}</td>`;
+    tr.addEventListener("click", () => {
+      document.querySelectorAll("tr.sel").forEach(x => x.classList.remove("sel"));
+      tr.classList.add("sel");
+      document.getElementById("did").textContent = "http://127.0.0.1:3000" + full;
+      document.getElementById("drawer").classList.add("open");
+    });
+  }
+  tb.appendChild(tr);
+}
+// tree folding
+tb.querySelectorAll("tr.branch .fold").forEach(f => f.addEventListener("click", e => {
+  e.stopPropagation();
+  const start = f.closest("tr"), depth = parseInt(start.querySelector(".seg").style.paddingLeft);
+  const open = f.textContent === "▾";
+  f.textContent = open ? "▸" : "▾";
+  for (let n = start.nextElementSibling; n && parseInt(n.querySelector(".seg").style.paddingLeft) > depth; n = n.nextElementSibling) n.hidden = open;
+}));
+
+// tabs
+function show(v) {
+  document.querySelectorAll(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + v));
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.v === v));
+}
+document.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); show(b.dataset.v); }));
+document.getElementById("dclose").onclick = () => document.getElementById("drawer").classList.remove("open");
+document.querySelectorAll(".triage .btn").forEach(b => b.onclick = () => document.querySelectorAll(".triage .btn").forEach(x => x.setAttribute("aria-pressed", x === b)));
+
+// dialogs
+document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => document.getElementById(b.dataset.open).showModal());
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+document.getElementById("project").onchange = e => { if (e.target.value.startsWith("+")) { document.getElementById("dlg-new").showModal(); e.target.selectedIndex = 0; } };
+
+// a recording job in the footer
+let t;
+document.getElementById("startrec").onclick = () => {
+  document.getElementById("dlg-record").close();
+  const job = document.getElementById("job"), stat = document.getElementById("jobstat");
+  job.classList.remove("idle");
+  document.getElementById("jobtext").textContent = "Recording as admin in Chrome.";
+  document.getElementById("jobstop").hidden = false;
+  let s = 0, q = 0;
+  t = setInterval(() => { s += Math.random() < .3; q += 1 + (Math.random() * 3 | 0); stat.textContent = `${s} scripts stored, ${q} requests`; }, 700);
+};
+document.getElementById("jobstop").onclick = () => {
+  clearInterval(t);
+  document.getElementById("job").classList.add("idle");
+  document.getElementById("jobtext").textContent = "Recording finished: 3 new entities, 1 changed.";
+  document.getElementById("jobstop").hidden = true;
+};
+</script>
+</body>
+</html>

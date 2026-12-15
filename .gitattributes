@@ -1,0 +1,2 @@
+# Keep every file byte-for-byte: evidence offsets and the benchmark corpus depend on exact bytes.
+* -text
