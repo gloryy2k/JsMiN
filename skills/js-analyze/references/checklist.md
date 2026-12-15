@@ -88,3 +88,25 @@ Mỗi `…` là một pattern dán thẳng vào `search_asset` (`|` là phép ho
 
 Mọi dòng trên chỉ là **ứng viên**; ghi "sink có, nguồn chưa kiểm soát được" khi chưa nối được
 source → sink.
+
+## F. Công thức săn bỏ sót (bước 4b)
+
+Mỗi dòng là một `search_asset` (RE2). Kết quả → tra `list_entities(..., all=true)`; không có → thẻ đề xuất rule.
+
+| Tìm gì | `kind` | pattern |
+|---|---|---|
+| Path API trong chuỗi bất kỳ | js | `["'`](/?(api|rest|v[0-9]+|graphql|gql|internal|admin|service|svc)/[A-Za-z0-9_{}$./-]*)` |
+| URL tuyệt đối | js | `https?://[A-Za-z0-9.-]+(:[0-9]+)?/[^"'`\s]*` |
+| Lời gọi HTTP | js | `\b(fetch|axios(\.[a-z]+)?|\$\.(ajax|get|post|getJSON)|\.open\(\s*["'][A-Z]+["']|new\s+XMLHttpRequest|\.(get|post|put|patch|delete)\()` |
+| WebSocket / SSE / beacon | js | `new\s+(WebSocket|EventSource)\(|sendBeacon\(|io\(\s*["'`]` |
+| GraphQL op | js | `\b(query|mutation|subscription)\s+[A-Za-z_][A-Za-z0-9_]*\s*[({]` |
+| Base URL / env | js | `(?i)(baseURL|baseUrl|apiUrl|api_url|apiBase|API_ROOT|endpoint|serverUrl|backendUrl)\s*[:=]` |
+| Path ghép mảng | js | `\[[^\]]{0,120}\]\.join\(["']/["']\)` |
+| Secret tiền tố biết trước | js | `(AKIA|ASIA)[A-Z0-9]{16}|sk_(live|test)_[A-Za-z0-9]{10,}|pk_(live|test)_|rk_live_|xox[abprs]-|gh[pousr]_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|hooks\.slack\.com/services/|https://[a-f0-9]{32}@[a-z0-9.]*sentry\.io|eyJ[A-Za-z0-9_-]{10,}\.eyJ` |
+| Khoá/biến nghe như secret | js | `(?i)(secret|private[_-]?key|client[_-]?secret|api[_-]?key|access[_-]?token|password)["']?\s*[:=]\s*["'][^"']{8,}` |
+| Host nội bộ/staging/bucket | js | `(?i)[a-z0-9.-]*(internal|intranet|corp|staging|stage|dev|uat|qa|sandbox|preprod)[a-z0-9.-]*\.[a-z]{2,}|[a-z0-9.-]+\.s3[.-][a-z0-9.-]*amazonaws\.com|storage\.googleapis\.com/[a-z0-9._-]+` |
+| Route client | js | `(?i)path\s*:\s*["'`][^"'`]*["'`]` |
+| Param trong request thật | request | `(?m)^[A-Z]+ [^ ]*\?` (rồi so tên query với param của endpoint) |
+| Header tuỳ biến | request | `(?mi)^x-[a-z0-9-]+:` |
+
+Khi một công thức trả quá nhiều (`total_capped`), thu hẹp theo file (`asset=`) hoặc thêm tiền tố path thật đã thấy.

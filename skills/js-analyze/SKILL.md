@@ -111,6 +111,19 @@ mà không thêm thông tin (ghi "chưa lần ra được: …").
   client nào khác → ghi rõ: *client chặn; server chưa biết*.
 - Cập nhật "độ tin" trong thẻ.
 
+### Bước 4b — Săn chỗ jsmin bỏ sót (LUÔN chạy, Glory chốt 2026-12-15: "thừa còn hơn thiếu")
+Mục tiêu: tìm thứ có trong code/request mà ledger KHÔNG có (hoặc chỉ có ở mức `weak`), rồi đề xuất rule để
+lần sau jsmin tự bắt. Agent **chỉ đề xuất**: không sửa analyzer, không thêm rule có hiệu lực (CLAUDE.md §10).
+1. Quét rộng bằng `search_asset` theo `references/checklist.md` §F (công thức săn), `kind=js`/`html`/`request`,
+   `limit` 10–20. Mỗi kết quả trông như endpoint/secret/host/param/route → tra ledger:
+   `list_entities(kind, filter=<path hoặc tên>, all=true)` (`all=true` để thấy cả mục `weak` và ignored).
+2. Phân loại: **có** (bỏ qua) · **có nhưng weak** (sources chỉ `weak`: rule đúng hướng nhưng chưa đủ tin — đề xuất
+   nâng) · **sót hẳn** (không có entity nào) · **sai** (ledger có nhưng sai: method, path chuẩn hoá, origin `?` mà base
+   tìm được trong code).
+3. Mỗi chỗ sót/sai/weak đáng nâng → một **thẻ đề xuất rule** (mục 3b) ghi vào file kết quả ngay. Gom các chỗ sót cùng
+   một cấu trúc code thành MỘT đề xuất (đếm số lần gặp).
+4. Không giới hạn số đề xuất; dừng săn khi 2 vòng công thức liền không ra chỗ sót mới.
+
 ### Bước 5 — Mở rộng: lỗi phía client (chạy khi người yêu cầu hoặc khi đã xong bước 3–4
 cho toàn danh sách và context còn dư)
 - `references/checklist.md` §E: DOM sink, postMessage, open redirect, token storage, JSONP,
@@ -125,7 +138,7 @@ cho toàn danh sách và context còn dư)
    `jsmin export --project p --format openapi --high <cao> --low <thấp> --out <dir>\bfla.json`
    (agent tự chạy được) và soạn gợi ý test cho atz. **Lệnh `atz run` chỉ in ra, hỏi người.**
 3. Phần "Tổng kết" đầu file: số mục, số thẻ theo mức tin, 5 mục đáng kiểm nhất, độ phủ còn
-   thiếu, những gì chưa lần ra.
+   thiếu, những gì chưa lần ra, **số đề xuất rule** (sót hẳn / sai / weak cần nâng).
 4. Trả lời người trong chat: tóm tắt ngắn + đường dẫn file. Không dán lại toàn bộ thẻ.
 
 ## 3. Mẫu thẻ phân tích
@@ -150,6 +163,30 @@ bọc backtick). Thẻ gộp nhiều entity → mỗi entity một thẻ, hoặc
 - **Chưa lần ra:** <nếu có>
 ```
 
+## 3b. Mẫu thẻ đề xuất rule (bước 4b)
+
+Tiêu đề `### [R<N>] <tên ngắn của cấu trúc bị sót>` (chữ `R` để dashboard không nhầm với thẻ entity). Thẻ nằm ở mục
+`## Đề xuất rule` cuối file kết quả (file ở thư mục project/engagement, không bao giờ trong repo jsmin).
+
+```markdown
+### [R<N>] <tên cấu trúc, vd. "URL ghép từ mảng rồi join('/')">
+- **Loại:** sót hẳn | sai | weak cần nâng — kind: endpoint|secret|param|route|host|lib
+- **Gặp:** <số lần> · ví dụ: `<asset[:12]>@<offset>` (<url file>): `<trích ≤200 ký tự>`
+- **Ledger hiện có:** <không có | identity + vì sao sai/weak>
+- **Vì sao jsmin sót:** <cấu trúc analyzer chưa hiểu: jsluice không đi tới, constConcat không gấp, regex secret thiếu…>
+- **Mẫu tổng quát:** đoạn JS/request TỰ VIẾT LẠI, đổi hết tên/host/path của target sang tên chung (`api.example.com`,
+  `/api/items/{id}`) — đây là thứ duy nhất được phép vào repo jsmin sau khi Glory duyệt.
+- **Rule đề xuất:** mô tả tất định (truy vấn cây cú pháp / regex / bảng dữ liệu), file nên sửa (`internal/analyze/…`),
+  độ tin đề xuất (mạnh, hay `weak`).
+- **Rủi ro nhiễu:** chuỗi nào khác cũng khớp; cách loại trừ.
+- **Test tổng hợp:** input (mẫu tổng quát) → finding kỳ vọng (kind, identity, method/attrs).
+- **Trạng thái:** đề xuất
+```
+
+Khi Glory duyệt một đề xuất (trong phiên phát triển jsmin, không phải phiên phân tích): cài rule vào `internal/analyze`
+với test tổng hợp từ "Mẫu tổng quát" + mutation check, chạy `go test ./...` (benchmark gate); không tự nâng baseline;
+đổi "Trạng thái" thành `đã cài (analyzer aN)`.
+
 ## 4. Quản lý context (danh sách có thể dài)
 
 - Làm **một mục một lần**: đọc → viết thẻ → ghi file → quên chi tiết, sang mục sau.
@@ -164,6 +201,8 @@ bọc backtick). Thẻ gộp nhiều entity → mỗi entity một thẻ, hoặc
   (`search_asset` tên đó).
 - `methods` rỗng = chưa rõ method (không phải GET). Tìm lời gọi để xác định.
 - `{}` trong path = segment biến; kiểu thật ở `observations.segment_kinds`.
+- Sources chỉ có `weak` = ứng viên yếu (jsmin không chắc, ẩn khỏi view mặc định, `all=true` mới thấy); lý do ở
+  `observations.weak`. Đừng bỏ qua: đó là chỗ đầu tiên để săn bỏ sót.
 - `called_by` (trong `list_entities`/`role_diff`) = role mà trình duyệt thật sự gửi request; `roles` =
   role đã tải code/nhắc tới entity. Chỉ role cao *gọi* → độ tin cao hơn chỉ role cao *tải code*.
   Ghi rõ tín hiệu nào trong dòng "Role" của thẻ.

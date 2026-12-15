@@ -281,3 +281,36 @@ func TestOpenAPINeedsBaseAndBodyType(t *testing.T) {
 		}
 	}
 }
+
+// §10 "thừa còn hơn thiếu": a weak candidate is kept but hidden; --all shows it with its reason.
+// A weak constant that a strong rule folded into a full URL in another file is a copy: dropped.
+func TestWeakHidden(t *testing.T) {
+	t.Setenv("JSMIN_HOME", t.TempDir())
+	jsmin(t, "init", "p", "--scope", "app.x.com")
+	jsmin(t, "import", writeHAR(t, "1.har", []harEntry{
+		{"GET", "https://app.x.com/consts.js", "application/javascript", `const P={LOGIN:"api/auth/login",OLD:"api/legacy/export"};`},
+		{"GET", "https://app.x.com/main.js", "application/javascript", `const og="identity/",sg={LOGIN:"api/auth/login"};fetch(og+sg.LOGIN,{method:"POST"});`},
+		{"GET", "https://app.x.com/a.js", "application/javascript", `fetch("/api/a/b",{method:"PUT"})`},
+		{"GET", "https://app.x.com/b.js", "application/javascript", `const q="api/a/b";`},
+	}), "--project", "p", "--role", "anon")
+	l, _ := jsmin(t, "list", "--project", "p")
+	if got := ids(t, l); got["endpoint https://app.x.com/api/legacy/export"] != nil || got["endpoint https://app.x.com/identity/api/auth/login"] == nil {
+		t.Fatalf("default view: weak hidden, strong shown: %v", keys(got))
+	}
+	a, _ := jsmin(t, "list", "--project", "p", "--all")
+	all := ids(t, a)
+	w := all["endpoint https://app.x.com/api/legacy/export"]
+	if w == nil || fmt.Sprint(w["sources"]) != "[weak]" || w["observations"].(map[string]any)["weak"] == nil {
+		t.Fatalf("--all shows the weak candidate with its reason: %v", keys(all))
+	}
+	if all["endpoint https://app.x.com/api/auth/login"] != nil {
+		t.Error("weak fragment of a folded strong URL must be dropped")
+	}
+	if ab := all["endpoint https://app.x.com/api/a/b"]; ab == nil || ab["confidence"].(float64) > 0.7+1e-9 {
+		t.Errorf("a weak copy is not an independent source: %v", ab)
+	}
+	n, _ := jsmin(t, "new", "--project", "p")
+	if ids(t, n)["endpoint https://app.x.com/api/legacy/export"] != nil {
+		t.Error("new: weak hidden by default")
+	}
+}

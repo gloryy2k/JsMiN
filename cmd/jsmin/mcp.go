@@ -68,7 +68,7 @@ var mcpTools = []mcpTool{
 			"kind":   map[string]any{"type": "string", "enum": kinds},
 			"filter": str("case-insensitive substring of the identity"),
 			"sort":   map[string]any{"type": "string", "enum": []any{"interest", "confidence", "first_seen", "last_seen"}},
-			"all":    map[string]any{"type": "boolean", "description": "include out-of-scope and ignored"},
+			"all":    map[string]any{"type": "boolean", "description": "include out-of-scope, ignored and weak candidates (sources [weak]: low-confidence, reason in observations.weak)"},
 			"limit":  map[string]any{"type": "integer", "minimum": 1, "maximum": 100},
 			"offset": map[string]any{"type": "integer", "minimum": 0},
 		}), run: toolList},

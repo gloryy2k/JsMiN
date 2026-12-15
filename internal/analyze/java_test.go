@@ -24,7 +24,7 @@ public interface Api {
 }
 class Cfg { static final String BASE = "https://staging-api.acme.com/mobile/v1/"; String ns = "http://schemas.android.com/apk/res/android";
   String k = "AKIAIOSFODNN7EXAMPLE"; }`)
-	fs, _ := Asset("java", "h", src)
+	fs, _ := strongAsset("java", "h", src)
 	role := find(fs, model.Endpoint, "/api/v2/admin/users/{}/role")
 	if role == nil || role.Attrs["methods"].([]string)[0] != "POST" || role.Confidence < 0.8 {
 		t.Fatalf("retrofit POST: %+v / %v", role, ids(fs))
@@ -64,7 +64,7 @@ class Cfg { static final String BASE = "https://staging-api.acme.com/mobile/v1/"
 
 func TestMaskHosts(t *testing.T) {
 	body := []byte(`{"apk":{"sha256":"x"},"endpoints":["api.acme.com","Auth.Acme.com"],"framework":{"kind":"java"}}`)
-	fs, _ := Asset("maskscan", "h", body)
+	fs, _ := strongAsset("maskscan", "h", body)
 	if find(fs, model.Host, "api.acme.com") == nil || find(fs, model.Host, "auth.acme.com") == nil {
 		t.Fatalf("%v", ids(fs))
 	}

@@ -109,8 +109,21 @@ func (s *Store) annotate(byKey map[string]*Entity) error {
 	return nil
 }
 
-// Hidden: ignored, and its attrs have not changed since it was ignored.
-func (e Entity) Hidden() bool { return e.Status == "ignored" && e.ChangedAt <= e.ignoredAt }
+// Hidden: ignored, and its attrs have not changed since it was ignored; or only a weak
+// candidate (§10 "thừa còn hơn thiếu": kept, shown with --all).
+func (e Entity) Hidden() bool {
+	return (e.Status == "ignored" && e.ChangedAt <= e.ignoredAt) || e.Weak()
+}
+
+// Weak: every source of the entity is a weak candidate rule.
+func (e Entity) Weak() bool {
+	for _, s := range e.Sources {
+		if s != "weak" {
+			return false
+		}
+	}
+	return len(e.Sources) > 0
+}
 
 // RecordAttrs appends attrs that differ from each entity's last recorded attrs.
 // Only attrs take part, never observations (§5).

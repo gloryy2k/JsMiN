@@ -14,7 +14,7 @@ const (
 
 // AnalyzerVersion: bump when extraction changes; findings are recomputed from assets.
 // A var only so tests can simulate an upgrade.
-var AnalyzerVersion = "a13"
+var AnalyzerVersion = "a14"
 
 type Kind string
 

@@ -522,6 +522,20 @@ cookie) VÀ trong jsmin: 44 script, 131 request (≈ lần record trực tiếp 
 2026-12-15): mặc định tắt; bật → ô địa chỉ hiện `127.0.0.1:8080` (hoặc địa chỉ dùng lần trước), nhớ trong localStorage;
 bật mà để trống → lỗi, không gửi.
 
+**Analyzer `a14` (2026-12-15, Glory: "thừa còn hơn thiếu", chốt §10 cùng ngày): ứng viên yếu.** Nguồn `weak`
+(`analyze/weak.go`), độ tin 0.15, interest 0.05, lý do ở `observations.weak`: mọi chuỗi/template trông như path/URL
+(tương đối nhiều segment, `./x?y=`, `host.tld/x` → `https://`), link trong HTML (`href`/`src`/`action`/`data-*url`),
+secret theo tiền tố (Stripe, Slack webhook, Sentry DSN, JWT, private key) + tên biến kiểu secret (giá trị có chữ+số hoặc
+≥ 20 ký tự). Lọc nhiễu rẻ: module import/require, segment cuối semver hoặc VIẾT_HOA/PascalCase, MIME, định dạng ngày.
+`dropNavigation` giờ HẠ thành weak thay vì xoá (kèm `weak_from`). Bỏ: weak trùng key strong cùng asset; weak tương đối
+(≥ 2 segment) là đuôi path của một endpoint strong (`store.dropWeakFragments` — hằng số đã gấp, thường ở file khác).
+Weak không phải nguồn độc lập (không cộng confidence) và không bao giờ nhận gộp `?` (`mergeUnknownOrigin` chỉ gộp vào
+strong — identity của entity cũ không đổi). Entity chỉ có `weak` → `Hidden()` (CLI/MCP/report/export mặc định ẩn;
+`--all`, MCP `all=true`, dashboard "Only weak candidates"/"Include ignored and weak"). Benchmark gate tính view mặc định
+(không đổi: Juice 0.835/1.00 found 92, crAPI 0.746/1.00 found 54); in thêm recall có weak: Juice 0.845 (+`/redirect`),
+crAPI 0.746 (weak 157/38 endpoint). lab-juice: +156 endpoint, 47 host, 0 secret weak (ẩn); `changed` không thêm gì do a14.
+Skill `js-analyze` thêm bước 4b săn bỏ sót + thẻ đề xuất rule `[R<n>]` (chỉ đề xuất, Glory duyệt).
+
 **Test chưa chạy được — làm sau:**
 - ~~`record` role **admin** trên Juice~~ (xong 2026-12-15, xem trên). (2026-12-14 đã validate
   anon+customer: project `lab-juice` @127.0.0.1:3000 Juice v20.5.0 — record bắt 118 endpoint,
@@ -667,6 +681,9 @@ chấp nhận thêm vài GET tĩnh mỗi khi trang đổi, vẫn qua `--plan`/`-
   tiến độ + huỷ; mỗi project một tác vụ ghi tại một thời điểm.
 - **Sửa scope trên UI: cho phép**, kèm cảnh báo hệ quả (identity `?`/origin đổi → lịch sử "changed" có thể đứt).
 - Ngôn ngữ: **tiếng Anh trước**; đổi sang tiếng Việt làm sau.
+  **Chốt 2026-12-15 (Glory):** nút chuyển EN / VI (nhớ trong localStorage, đổi thì tải lại trang); thuật ngữ
+  kỹ thuật giữ tiếng Anh (endpoint, secret, param, route, host, role, scope, import, record, fetch, BFLA). Dữ liệu target
+  không bao giờ qua bảng dịch (chỉ điền vào chỗ trống `{x}` của câu đã dịch).
 - Giai đoạn: **UI-1** xem + triage + tải export/report + doctor; **UI-2** init/import/record/fetch/sửa scope.
 - Trước khi code: demo thiết kế (skill `frontend-design`) → Glory duyệt hướng rồi mới làm.
 - Demo v2 (`design/dashboard-demo.html`) duyệt 2026-12-15. **Kết quả của agent trên UI:** màn "Analysis" liệt kê `projects/<p>/analysis/*.md`, hiển thị markdown bằng renderer tự viết, luôn escape (invariant #7); thẻ có tiêu đề `### [n] <kind> <identity>` gắn vào entity (dấu "agent analyzed" + tab trong panel chi tiết). Chỉ hiển thị — không tham gia rank/new/changed (#5). Agent vẫn ghi qua CLI + file (MCP giữ chỉ đọc, #4). Note giữ MỘT ô (không tách note người/agent — Glory: "không cần"). Định dạng tiêu đề thẻ là hợp đồng giữa skill `js-analyze` và UI.
@@ -677,6 +694,17 @@ gõ đúng tên; từ chối khi project có tác vụ đang chạy (409). `stor
 đang record) → không đụng gì và báo "in use"; danh sách project bỏ qua tên không hợp lệ (thư mục `.deleted-…` sót lại).
 Xoá hẳn, không thùng rác. Không có lệnh CLI tương ứng. Cùng đợt: panel chi tiết kéo giãn được (mép trái, phím ←/→,
 nhấp đúp về 640px, nhớ trong localStorage).
+
+**Đã chốt 2026-12-15 (rule detect, Glory: "thừa còn hơn thiếu"):**
+- **Agent chỉ ĐỀ XUẤT rule, Glory duyệt.** Trong lúc phân tích (skill `js-analyze`), agent chủ động săn thứ jsmin bỏ
+  sót (đọc code qua MCP, so với ledger) và ghi mỗi chỗ sót thành một đề xuất rule: con trỏ bằng chứng, mẫu code tổng
+  quát hoá (KHÔNG chép code/tên target vào repo), rule đề xuất, test tổng hợp. Không có gì tự có hiệu lực: rule chỉ vào
+  analyzer khi Glory duyệt + benchmark không tụt (invariant #4, #5, #6 giữ nguyên).
+- **Lõi giữ lại ứng viên yếu thay vì bỏ.** Chỗ analyzer trước đây bỏ vì "không chắc" (literal tương đối, lời gọi điều
+  hướng trùng route, giá trị khởi tạo tên base…) giờ thành finding nguồn `weak` kèm lý do, độ tin thấp. Entity chỉ có
+  nguồn `weak` bị ẩn khỏi view mặc định (như ignored) và hiện với `--all` / bộ lọc dashboard. Vẫn bỏ: thứ không có
+  evidence (invariant #3), bản trùng của cái đã bắt được, tệp tĩnh. Benchmark gác view mặc định; recall có tính `weak`
+  chỉ in thêm.
 
 **Còn mở — agent phải HỎI, không tự đoán:** (chưa có)
 

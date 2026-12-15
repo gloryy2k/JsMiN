@@ -64,8 +64,19 @@ func TestBenchmarkGate(t *testing.T) {
 		top := 0
 		// Report-only (not gated): method coverage and `?` endpoints duplicated by a real-origin one.
 		withMethod, unknown, known := 0, map[string]bool{}, map[string]bool{}
+		weakHit, weakN := map[string]bool{}, 0 // weak candidates: hidden by default, not gated (§10)
 		for _, e := range es {
 			if e.Kind != model.Endpoint {
+				continue
+			}
+			if e.Weak() {
+				weakN++
+				if p := endpointPath(e.Identity); labels[p] {
+					weakHit[p] = true
+				}
+				if os.Getenv("JSMIN_BENCH_DEBUG") == "2" {
+					t.Logf("  %s weak hit=%v %s", app, labels[endpointPath(e.Identity)], e.Identity)
+				}
 				continue
 			}
 			s.Found++
@@ -108,6 +119,11 @@ func TestBenchmarkGate(t *testing.T) {
 		t.Logf("%s: %+v", app, s)
 		t.Logf("%s: with method %d/%d (%.0f%%), `?` duplicating a real origin %d", app, withMethod, s.Found,
 			100*float64(withMethod)/float64(max(1, s.Found)), dup)
+		for p := range hit {
+			weakHit[p] = true
+		}
+		t.Logf("%s: weak candidates %d (hidden), recall with them %.3f (%d/%d)", app, weakN,
+			float64(len(weakHit))/float64(max(1, s.Truth)), len(weakHit), s.Truth)
 	}
 
 	bp := filepath.Join(benchDir, "baseline.json")

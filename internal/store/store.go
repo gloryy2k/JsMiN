@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
 	"os"
@@ -458,6 +459,7 @@ func (s *Store) Entities() ([]Entity, error) {
 	}
 
 	dropNavigation(byKey, relPath)
+	dropWeakFragments(byKey, relPath)
 	if err := s.annotate(byKey); err != nil {
 		return nil, err
 	}
@@ -465,8 +467,12 @@ func (s *Store) Entities() ([]Entity, error) {
 	out := make([]Entity, 0, len(byKey))
 	for _, e := range byKey {
 		e.InScope = s.entityInScope(e.Finding)
-		// Independent sources agreeing raise confidence.
-		e.Confidence = min(1, e.Confidence+0.1*float64(max(0, len(e.Sources)-1)))
+		// Independent sources agreeing raise confidence; a weak candidate is not one.
+		strong := len(e.Sources)
+		if slices.Contains(e.Sources, "weak") {
+			strong--
+		}
+		e.Confidence = min(1, e.Confidence+0.1*float64(max(0, strong-1)))
 		if !e.InScope {
 			e.Interest *= 0.3
 		}
@@ -582,8 +588,8 @@ func (s *Store) MarkFetched(url, outcome string, at int64) error {
 func (s *Store) mergeUnknownOrigin(byKey map[string]*Entity) {
 	byPath := map[string][]*Entity{}
 	for _, e := range byKey {
-		if e.Kind != model.Endpoint || strings.HasPrefix(e.Identity, "?") {
-			continue
+		if e.Kind != model.Endpoint || strings.HasPrefix(e.Identity, "?") || e.Weak() {
+			continue // a weak candidate never takes a strong one's identity
 		}
 		if u, err := url.Parse(e.Identity); err == nil && u.Host != "" && s.InScope(u.Host) {
 			p := strings.TrimPrefix(e.Identity, u.Scheme+"://"+u.Host)
@@ -639,10 +645,11 @@ func absorb(a, b *Entity) {
 	}
 }
 
-// dropNavigation removes "endpoints" that are the app moving between its own pages: named
-// only as a relative path, never with a method, and equal to a client route defined anywhere
-// in the project (navigate("/dashboard"), routerLink "/address/edit/"+id). Route and
-// navigation often sit in different files, so this runs on the merged project, not per asset.
+// dropNavigation demotes "endpoints" that are the app moving between its own pages to weak
+// candidates (hidden by default, §10): named only as a relative path, never with a method, and
+// equal to a client route defined anywhere in the project (navigate("/dashboard"), routerLink
+// "/address/edit/"+id). Route and navigation often sit in different files, so this runs on the
+// merged project, not per asset.
 func dropNavigation(byKey map[string]*Entity, relPath map[string]string) {
 	routes := map[string]bool{}
 	for _, e := range byKey {
@@ -660,10 +667,44 @@ func dropNavigation(byKey map[string]*Entity, relPath map[string]string) {
 			continue
 		}
 		nav[e.Identity] = true
-		delete(byKey, k)
+		weaken(e, "a relative path equal to a client route: likely navigation, not a request")
+	}
+	for _, e := range byKey {
+		if ep, _, ok := strings.Cut(e.Identity, " ⟶ "); e.Kind == model.Param && ok && nav[ep] {
+			weaken(e, "param of a likely navigation path")
+		}
+	}
+}
+
+// weaken turns an entity into a weak candidate: kept, hidden by default, its reason and former
+// sources in observations.
+func weaken(e *Entity, reason string) {
+	obs := maps.Clone(e.Observations)
+	if obs == nil {
+		obs = map[string]any{}
+	}
+	obs["weak"] = []string{reason}
+	obs["weak_from"] = e.Sources
+	e.Observations, e.Sources = obs, []string{"weak"}
+	e.Confidence, e.Interest = min(e.Confidence, 0.15), min(e.Interest, 0.05)
+}
+
+// dropWeakFragments drops a weak endpoint named as a relative path "/a/b" (2+ segments) when a
+// strong endpoint's path ends with it: the constant a strong rule already folded into a full URL
+// ("api/auth/login" of "?/identity/api/auth/login"), often declared in another file than the call.
+func dropWeakFragments(byKey map[string]*Entity, relPath map[string]string) {
+	var strong []string
+	for _, e := range byKey {
+		if e.Kind == model.Endpoint && !e.Weak() {
+			strong = append(strong, e.Identity)
+		}
 	}
 	for k, e := range byKey {
-		if ep, _, ok := strings.Cut(e.Identity, " ⟶ "); e.Kind == model.Param && ok && nav[ep] {
+		frag := relPath[k]
+		if e.Kind != model.Endpoint || !e.Weak() || strings.Count(frag, "/") < 2 {
+			continue
+		}
+		if slices.ContainsFunc(strong, func(p string) bool { return strings.HasSuffix(p, frag) }) {
 			delete(byKey, k)
 		}
 	}

@@ -9,7 +9,7 @@ import (
 func TestRoutes(t *testing.T) {
 	src := []byte("const r=[{path:\"/admin/users\",element:x},{path:`address/edit/:addressId`,component:A,canActivate:[g]}," +
 		"{path:\"**\",redirectTo:\"\"},{path:\"\",component:H},{path:'/x\",element:y}];var c={path:\"/tmp\"};")
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	a := find(fs, model.Route, "/admin/users")
 	if a == nil || a.Attrs["framework"] != "react-router" || a.Interest < 0.2 {
 		t.Fatalf("react route: %v", ids(fs))
@@ -35,7 +35,7 @@ func TestNestedRoutes(t *testing.T) {
 	src := []byte("const r=[{path:`privacy-security`,component:dg,children:[{path:`privacy-policy`,component:_f}," +
 		"{path:`data-export`,component:gf}]},{path:`chatbot`,component:ib,children:[{path:``,component:ab}," +
 		"{path:`conversation/:id`,component:rb,children:[{path:\"edit\",element:E}]}]},{path:\"\",component:L,children:[{path:\"/top\",element:T}]}];")
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	var got []string
 	for _, f := range fs {
 		if f.Kind == model.Route {

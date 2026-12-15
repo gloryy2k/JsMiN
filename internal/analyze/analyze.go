@@ -37,6 +37,7 @@ func Asset(kind, hash string, body []byte) ([]model.Finding, []Derived) {
 		fs = js(hash, body)
 	case "html":
 		ds = inlineScripts(body)
+		fs = htmlAttrs(hash, body)
 	case "map":
 		fs, ds = mapLibs(hash, body), sourcemap(body)
 	case "request":
@@ -253,7 +254,8 @@ func js(hash string, body []byte) []model.Finding {
 			Evidence:     evs, Sources: []string{"jsluice"}, Confidence: conf, Interest: intr,
 		})
 	}
-	return append(append(fs, routes(a, hash, body)...), libs(hash, body)...)
+	fs = append(append(fs, routes(a, hash, body)...), libs(hash, body)...)
+	return withWeak(fs, append(weakStrings(a, hash, body), weakSecrets(hash, body)...))
 }
 
 var reCredParam = regexp.MustCompile(`(?i)token|secret|api[-_]?key|access[-_]?key|passw|pwd|auth|signature`)

@@ -23,7 +23,7 @@ axios.post("/api/v2/admin/export",{a:1});
 const u="https://staging-api.x.com/v1/items/123";
 const k="AKIAIOSFODNN7EXAMPLE";
 const css="/static/main.css"; const mime="text/html";`)
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 
 	del := find(fs, model.Endpoint, "/api/users/{}")
 	if del == nil {
@@ -69,7 +69,7 @@ const css="/static/main.css"; const mime="text/html";`)
 // Minified SPA style: template literals into the app's own wrapper, method in an options object.
 func TestWrapperTemplateCalls(t *testing.T) {
 	src := []byte("const o={getEvidence:(s,a)=>je(`/api/findings/${s}/evidence`,{signal:a}),del:s=>je(`/api/accounts/${s}`,{method:\"DELETE\"}),x:i=>je(\"/api/masks\",{method:\"POST\",body:1}),exp:(s,a,i)=>Di(`/api/findings/${s}/export?format=${a}${i?`&r=${i}`:\"\"}`),css:`color:${c}`};")
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	for id, method := range map[string]string{
 		"/api/findings/{}/evidence": "", "/api/accounts/{}": "DELETE", "/api/masks": "POST", "/api/findings/{}/export": "",
 	} {
@@ -100,7 +100,7 @@ func ids(fs []model.Finding) []string {
 
 func TestObservedRequest(t *testing.T) {
 	head := []byte("POST https://app.x.com/api/orders/42?debug=1 HTTP/1.1\r\nAuthorization: [redacted]\r\ncontent-type: Application/JSON; charset=utf-8\r\n")
-	fs, _ := Asset("request", "r", head)
+	fs, _ := strongAsset("request", "r", head)
 	e := find(fs, model.Endpoint, "https://app.x.com/api/orders/{}")
 	if e == nil || e.Attrs["methods"].([]string)[0] != "POST" || e.Confidence < 0.9 {
 		t.Fatalf("%+v", fs)
@@ -123,7 +123,7 @@ func TestObservedBodyFields(t *testing.T) {
 		{"POST https://app.x.com/login HTTP/1.1\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\nemail=a%40x.com&password=p", "password"},
 	} {
 		req := []byte(c.req)
-		fs, _ := Asset("request", "r", req)
+		fs, _ := strongAsset("request", "r", req)
 		ep := fs[0]
 		pm := find(fs, model.Param, ep.Identity+" ⟶ "+c.field)
 		if pm == nil || !slices.Equal(pm.Attrs["location"].([]string), []string{"body"}) {
@@ -136,7 +136,7 @@ func TestObservedBodyFields(t *testing.T) {
 			t.Errorf("evidence must point at the field name: %+v", ev)
 		}
 	}
-	if fs, _ := Asset("request", "r", []byte("PUT https://app.x.com/rest/wallet/balance HTTP/1.1\r\nContent-Type: application/json\r\n\r\n{\"balance\":10,\"role\":{\"x\":1}}")); find(fs, model.Param, "https://app.x.com/rest/wallet/balance ⟶ x") != nil {
+	if fs, _ := strongAsset("request", "r", []byte("PUT https://app.x.com/rest/wallet/balance HTTP/1.1\r\nContent-Type: application/json\r\n\r\n{\"balance\":10,\"role\":{\"x\":1}}")); find(fs, model.Param, "https://app.x.com/rest/wallet/balance ⟶ x") != nil {
 		t.Error("nested keys are named under their parent, never bare")
 	}
 }
@@ -155,7 +155,7 @@ func TestObservedBodyFieldsNested(t *testing.T) {
 		{"multipart/form-data", "--b\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nhi\r\n--b\r\ncontent-disposition: form-data; name=\"file\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nPNG\r\n--b--\r\n", []string{"file", "title"}},
 	} {
 		req := []byte("POST https://app.x.com/api/save HTTP/1.1\r\nContent-Type: " + c.ct + "; boundary=b\r\n\r\n" + c.body)
-		fs, _ := Asset("request", "r", req)
+		fs, _ := strongAsset("request", "r", req)
 		var got []string
 		for _, f := range fs {
 			if f.Kind == model.Param {
@@ -170,7 +170,7 @@ func TestObservedBodyFieldsNested(t *testing.T) {
 			t.Errorf("%s:\n got  %v\n want %v", c.ct, got, c.want)
 		}
 	}
-	if fs, _ := Asset("request", "r", []byte("POST https://app.x.com/a HTTP/1.1\r\nContent-Type: application/json\r\n\r\n{\"a\":")); len(fs) == 0 || len(fs[0].Attrs["params"].([]string)) != 0 {
+	if fs, _ := strongAsset("request", "r", []byte("POST https://app.x.com/a HTTP/1.1\r\nContent-Type: application/json\r\n\r\n{\"a\":")); len(fs) == 0 || len(fs[0].Attrs["params"].([]string)) != 0 {
 		t.Error("malformed JSON: endpoint kept, no fields")
 	}
 }
@@ -187,7 +187,7 @@ function f(){$.ajax({url:"/SV/Lit",type:"POST",data:{x:1}})}
 function g(){var send={Guid:1,IDDot:2};$.confirm({buttons:{ok:{action:function(e){$.ajax({url:"/SV/Gui",type:"POST",data:send})}}}})}
 function h(){var send={wrong:1};$.confirm({action:function(send){$.ajax({url:"/SV/Param",type:"POST",data:send})}})}
 function k(){var send={wrong:1};$.confirm({action:function(){$.ajax({url:"/SV/Hoist",type:"POST",data:send});var send=x()}})}`)
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	for ep, want := range map[string][]string{
 		"/SV/CapNhat": {"pLanguage", "pTheme"}, "/SV/ChiTiet": {"pId"}, "/SV/Tim": {"term"},
 		"/SV/Xoa": {"ids"}, "/SV/Khac": {}, "/SV/Lit": {"x"},
@@ -211,11 +211,11 @@ function k(){var send={wrong:1};$.confirm({action:function(){$.ajax({url:"/SV/Ho
 }
 
 func TestInlineAndSourcemap(t *testing.T) {
-	_, ds := Asset("html", "h", []byte(`<script src="/a.js"></script><script>fetch("/api/x")</script><script> </script>`))
+	_, ds := strongAsset("html", "h", []byte(`<script src="/a.js"></script><script>fetch("/api/x")</script><script> </script>`))
 	if len(ds) != 1 || string(ds[0].Body) != `fetch("/api/x")` || ds[0].Transform != "inline" {
 		t.Fatalf("inline: %+v", ds)
 	}
-	_, ds = Asset("map", "m", []byte(`{"sources":["src/api.ts","node_modules/lodash/x.js"],"sourcesContent":["fetch('/api/y')","lib()"]}`))
+	_, ds = strongAsset("map", "m", []byte(`{"sources":["src/api.ts","node_modules/lodash/x.js"],"sourcesContent":["fetch('/api/y')","lib()"]}`))
 	if len(ds) != 1 || ds[0].Transform != "sourcemap" {
 		t.Fatalf("sourcemap: %+v", ds)
 	}
@@ -228,7 +228,7 @@ func TestConstConcat(t *testing.T) {
 		"find(e){return this.http.get(this.host+`/${e}`)}all(){return this.http.get(this.host)}" +
 		"login(){return this.http.post(`${this.host}/login`,{})}}" +
 		"function h(e){let og=1;return e+\"/x\"}") // og redeclared: must no longer fold
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	for _, id := range []string{"/api/Users", "/api/Users/{}", "/api/Users/login"} {
 		if find(fs, model.Endpoint, "?"+id) == nil {
 			t.Errorf("missing ?%s; got %v", id, ids(fs))
@@ -245,7 +245,7 @@ func TestConstConcat(t *testing.T) {
 		}
 	}
 	// Unique names fold.
-	fs, _ = Asset("js", "h", []byte("const og=\"identity/\",sg={LOGIN:\"api/auth/login\"};fetch(og+sg.LOGIN,{method:\"POST\"})"))
+	fs, _ = strongAsset("js", "h", []byte("const og=\"identity/\",sg={LOGIN:\"api/auth/login\"};fetch(og+sg.LOGIN,{method:\"POST\"})"))
 	if f := find(fs, model.Endpoint, "/identity/api/auth/login"); f == nil {
 		t.Errorf("crAPI-style constants not folded: %v", ids(fs))
 	}
@@ -256,7 +256,7 @@ func TestMethodViaBareField(t *testing.T) {
 	src := []byte("class W{hostServer=L.hostServer;host=this.hostServer+`/rest/wallet/balance`;" +
 		"get(){return this.http.get(this.host).pipe(x)}put(t){return this.http.put(this.host,t)}" +
 		"peek(){return cache.has(this.host)}}") // not a verb: adds nothing
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	e := find(fs, model.Endpoint, "?/rest/wallet/balance")
 	if e == nil {
 		t.Fatalf("missing endpoint: %v", ids(fs))
@@ -279,7 +279,7 @@ func TestMethodViaLocalVariable(t *testing.T) {
 		`function c(){let e="/api/v2/profile";if(x){return api.put(e,body)}}` +
 		`function d(){const e="/api/v2/cache";return store.get(k)}` + // k undeclared: nothing
 		`function f(e){return axios.post(e,{})}`) // parameter, no declaration: nothing
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	want := map[string]string{"/identity/api/auth/login": "POST", "/api/v2/orders/{}": "DELETE", "/api/v2/profile": "PUT"}
 	for id, m := range want {
 		f := find(fs, model.Endpoint, id)
@@ -307,7 +307,7 @@ func TestFoldReplace(t *testing.T) {
 		`function b(n){return fetch(og+sg.VIN.replaceAll("<vin>",n))}` +
 		`function c(n){return fetch(og+sg.GET_VIDEO.replace(/<videoId>/,n))}` + // regex: not folded
 		`function d(n){const e=og+sg.GET_VIDEO.replace(/<videoId>/,n)+"/comments";return fetch(e,{method:"PUT"})}`)
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	for _, id := range []string{"/identity/api/v2/user/videos/{}", "/identity/api/v/{}/s/{}"} {
 		if find(fs, model.Endpoint, id) == nil {
 			t.Errorf("missing %s; got %v", id, ids(fs))
@@ -326,7 +326,7 @@ func TestLocalReplaceCall(t *testing.T) {
 		`function*b(r){const e=lg+sg.C;yield fetch(e.replace("<postId>",r),{method:"POST"})}` +
 		`function o(){const u="/outer/api/x";return function c(r){return fetch(u.replace("x",r),{method:"PUT"})}}` +
 		`function p(){let u=1}`) // u declared twice; the one in c's outer function is not trusted
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	for id, m := range map[string]string{"/community/api/v2/posts/{}": "GET", "/community/api/v2/posts/{}/comment": "POST"} {
 		f := find(fs, model.Endpoint, id)
 		if f == nil {
@@ -354,7 +354,7 @@ func TestBaseAndNoise(t *testing.T) {
 		`up=new Us({url:L$.hostServer+` + "`/file-upload`" + `});` +
 		`u.replace(` + "`/v3/`,`/ws/v3/`" + `);x.createUri(` + "`https`" + `);` +
 		`o=t.protocol+"//"+t.host`)
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	got := map[string]bool{}
 	for _, f := range fs {
 		if f.Kind == model.Endpoint {
@@ -375,7 +375,7 @@ func TestBaseAndNoise(t *testing.T) {
 
 func TestFoldKeepsJsluiceParams(t *testing.T) {
 	src := []byte("class P{hostServer=L$.hostServer;search(t){return this.http.get(`${this.hostServer}/rest/products/search?q=${t}`)}}")
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	f := find(fs, model.Endpoint, "?/rest/products/search")
 	if f == nil {
 		t.Fatalf("missing; got %v", ids(fs))
@@ -391,7 +391,7 @@ func TestURLCredential(t *testing.T) {
 	src := []byte(`fetch("https://app.x.com/api/v1/data?apikey=k3yV4lue9Q&page=12345678");
 fetch("/api/v1/me?token="+t);
 fetch("/api/v1/list?auth=on");`)
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	var got []string
 	for _, f := range fs {
 		if f.Kind == model.Secret {
@@ -411,7 +411,7 @@ fetch("/api/v1/list?auth=on");`)
 func TestMethodViaConcatCall(t *testing.T) {
 	src := []byte(`function a(e){return this.http.get(env.apiUrl+"/rest/user/change-password?current="+e.current+"&new="+e.new)}` +
 		`function b(o){return this.http.post(env.apiUrl+"/api/Things",o)}`)
-	fs, _ := Asset("js", "h", src)
+	fs, _ := strongAsset("js", "h", src)
 	for _, w := range []struct{ id, method string }{
 		{"?/rest/user/change-password", "GET"},
 		{"?/api/Things", "POST"},
