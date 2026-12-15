@@ -746,9 +746,9 @@ nhấp đúp về 640px, nhớ trong localStorage).
   evidence (invariant #3), bản trùng của cái đã bắt được, tệp tĩnh. Benchmark gác view mặc định; recall có tính `weak`
   chỉ in thêm.
 
-**Agent tự chọn 2026-12-15 (Glory bảo "cứ làm hết", chờ xác nhận):** identity `graphql_op` = `<loại> <Tên>`, không kèm
+**Đã chốt 2026-12-15 (graphql_op, Glory "ok"):** identity `graphql_op` = `<loại> <Tên>`, không kèm
 endpoint (một app thường một /graphql; kèm endpoint thì op đổi host sẽ thành mục mới); op ẩn danh bỏ (không có gì ổn
-định để theo dõi). Đổi được nếu Glory muốn khác.
+định để theo dõi).
 
 **Đã chốt 2026-12-15 (tra CVE lib, Glory):** không chép CSDL vào repo, không tải CSDL về máy — hỏi trực tiếp OSV
 (`api.osv.dev`), chỉ gửi tên gói + version, opt-in `--plan`/`--yes`, cache kết quả. Là ngoại lệ thứ hai của §2 #1/#2
