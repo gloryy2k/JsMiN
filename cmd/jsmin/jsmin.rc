@@ -1,0 +1,3 @@
+// Icon of jsmin.exe. Rebuild rsrc_windows_amd64.syso after changing jsmin.ico (python design/icon/make_icon.py):
+//   windres -O coff -o rsrc_windows_amd64.syso jsmin.rc
+1 ICON "jsmin.ico"

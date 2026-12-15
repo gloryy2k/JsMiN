@@ -13,6 +13,10 @@ go build -o jsmin.exe ./cmd/jsmin
 .\jsmin.exe doctor
 ```
 
+The exe icon comes from `cmd/jsmin/rsrc_windows_amd64.syso`, which `go build` picks up by itself. To change it:
+edit `design/icon/make_icon.py`, run `python design/icon/make_icon.py`, then in `cmd/jsmin` run
+`windres -O coff -o rsrc_windows_amd64.syso jsmin.rc` (windres ships with the MSYS2 gcc).
+
 `jsmin doctor` checks the store folder, gcc (build only), Chrome (`record`), Java and
 jadx 1.5.x (`import .apk`). Exit 0 = all present, 1 = something missing (see `needed_for`).
 
