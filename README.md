@@ -53,3 +53,15 @@ Data lives in `%USERPROFILE%\.jsmin\projects\<project>\` (override with `JSMIN_H
 go test ./...                                   # includes the benchmark gate
 $env:JSMIN_JADX = "E:\TOOL-github\jadx-gui-1.5.2-win"; go test ./cmd/jsmin -run Android
 ```
+
+## Agent skills
+
+`skills/js-analyze` (deep analysis of a project over MCP) and `skills/pentest-toolbelt` (jsmin + atz + MASK
+orchestration) are the source of the Claude Code skills. Link them into `~/.claude/skills` once:
+
+```powershell
+cmd /c mklink /J "$env:USERPROFILE\.claude\skills\js-analyze" "E:\code\jsmin\skills\js-analyze"
+cmd /c mklink /J "$env:USERPROFILE\.claude\skills\pentest-toolbelt" "E:\code\jsmin\skills\pentest-toolbelt"
+```
+
+For claude.ai, zip a skill folder and upload it; keep no zip in the repo.

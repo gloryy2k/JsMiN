@@ -561,7 +561,8 @@ atz/MASK không biết tool này tồn tại và không phải sửa dòng nào.
   - KHÔNG đẩy vào Burp bằng replay qua proxy — đó là request do tool chế ra.
 - **Burp MCP = tra cứu, không phải đường nạp.** Agent dùng nó kiểm tra endpoint jsmin tìm
   thấy đã từng bị gọi thật chưa (regex hẹp, ít item).
-- **Điều phối = agent + skill `pentest-toolbelt`** (`~/.claude/skills/pentest-toolbelt`),
+- **Điều phối = agent + skill `pentest-toolbelt`** (nguồn trong repo `skills/pentest-toolbelt`, `skills/js-analyze`;
+  `~/.claude/skills/<tên>` là junction trỏ về đó — sửa skill = sửa trong repo, commit cùng jsmin),
   không có code orchestrator. Chỉ atz gửi request tới target; jsmin dừng ở *đề xuất*.
 - **Role:** Chrome profile riêng mỗi role, người tự đăng nhập một lần; tool không cầm
   mật khẩu, không đụng login của atz.
