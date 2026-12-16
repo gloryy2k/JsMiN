@@ -1,6 +1,7 @@
 package sidecar
 
 import (
+	"os/exec"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -35,6 +36,8 @@ func (j *job) assign(pid int) error {
 	defer windows.CloseHandle(p)
 	return windows.AssignProcessToJobObject(j.h, p)
 }
+
+func (*job) setup(*exec.Cmd) {}
 
 func (j *job) kill()  { windows.TerminateJobObject(j.h, 1) }
 func (j *job) close() { windows.CloseHandle(j.h) }

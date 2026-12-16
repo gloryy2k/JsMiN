@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"testing"
 	"time"
-
-	"golang.org/x/sys/windows"
 )
 
 // The test binary doubles as the tool: parent mode starts a grandchild, writes its PID
@@ -29,17 +27,6 @@ func TestMain(m *testing.M) {
 		os.Exit(3)
 	}
 	os.Exit(m.Run())
-}
-
-func alive(pid int) bool {
-	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
-	if err != nil {
-		return false
-	}
-	defer windows.CloseHandle(h)
-	var code uint32
-	windows.GetExitCodeProcess(h, &code)
-	return code == 259 // STILL_ACTIVE
 }
 
 func TestTimeoutKillsWholeTree(t *testing.T) {

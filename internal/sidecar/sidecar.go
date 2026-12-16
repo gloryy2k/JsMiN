@@ -1,6 +1,6 @@
 // Package sidecar runs external tools (jadx) the way CLAUDE.md §3 asks: a timeout, the
-// exit code classified, and on Windows the whole process tree in a Job Object so a
-// timeout kills every child, not just the parent.
+// exit code classified, and the whole process tree in a Job Object (Windows) or process
+// group (elsewhere) so a timeout kills every child, not just the parent.
 package sidecar
 
 import (
@@ -32,6 +32,7 @@ func Run(timeout time.Duration, dir, name string, args ...string) (Result, error
 		return Result{}, err
 	}
 	defer job.close() // kill-on-close: nothing outlives us
+	job.setup(cmd)
 	if err := cmd.Start(); err != nil {
 		return Result{}, err
 	}
