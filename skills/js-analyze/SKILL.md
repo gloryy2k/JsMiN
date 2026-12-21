@@ -51,8 +51,17 @@ Mọi kết quả là **ứng viên**; người hoặc atz mới kiểm chứng.
 - Mở/khởi tạo file kết quả: phần đầu ghi project, ngày, analyzer, roles, scope.
 - Đã có file cùng ngày → đọc để biết thẻ nào đã viết (tiếp tục, không làm lại).
 
-### Bước 1 — Độ phủ (biết mình đang thiếu gì trước khi kết luận)
-- Roles: chỉ có 1 role → role-diff không làm được; ghi "thiếu role cao/thấp".
+### Bước 1 — Độ phủ + hình dạng app (biết mình đang thiếu gì trước khi kết luận)
+- **Role — hỏi trước khi đoán:** chỉ 1 role → role-diff không làm được; ghi "thiếu role cao/thấp".
+  Nhiều role nhưng tên là ID tài khoản (không rõ cấp) → **HỎI người: hai tài khoản cùng quyền hay khác
+  quyền?** Cùng quyền → trục **IDOR** (bỏ export BFLA); khác quyền → **BFLA**. Không đoán từ tên.
+- **Bản đồ service (khi scope có nhiều host):** `list_entities(kind=host)` — mỗi host là một service; `roles`
+  của host cho biết role nào chạm nó. Đánh dấu: service chỉ anon (public), service chỉ user (cần auth), service
+  auth lệch nhau. Cặp **prod ↔ uat/staging** (cùng tên, một bên `-uat`/`stag`/`dev`, một bên trần: `api` vs
+  `api-uat`) → ứng viên "môi trường yếu hơn", kiểm cùng request trên bản UAT.
+- **Cơ chế auth:** liệt kê MỌI cách gắn danh tính trên request thật (`kind=request`): header `Authorization`,
+  cookie phiên, header tuỳ biến (`x-*token`, `x-username`…). Nhiều cơ chế song song → ghi endpoint/service nào
+  dùng cơ chế YẾU nhất (header client tự đặt, token cứng, không bound phiên) → ưu tiên ở bước 3.
 - `list_entities(kind=lib)` + `list_entities(kind=route, limit=100)`: framework, version lib,
   số route. Route nhiều mà endpoint ít → thiếu chunk lazy hoặc thiếu request quan sát.
   Lib có `vulns` (số advisory OSV; chi tiết qua `get_entity`) → ghi CVE vào thẻ lib, nói rõ "version đoán từ banner,
@@ -63,6 +72,13 @@ Mọi kết quả là **ứng viên**; người hoặc atz mới kiểm chứng.
   (persisted query, `?query=` mã hoá URL, AST lạ) → săn ở bước 4b.
 - Có sourcemap không: `search_asset(pattern="sourceMappingURL=", limit=5)` và kind/`transform`
   `sourcemap` trong kết quả. Có source gốc → ưu tiên đọc nó (tên biến thật).
+- **Bundle minified, không sourcemap** (tên biến mangle `a.b`, `t.post`): công thức §D bám tên định danh sẽ
+  gãy. Xoay trục sang thứ sống sót qua minify: **string literal** (path/URL/route `path:`) và request
+  **`observed`** (method/header/body/role thật). Dựng hình dạng request **từ observed trước**, code chỉ để tìm
+  field người CHƯA bấm tới. Ghi "bundle minified → bám literal + observed" vào mục Độ phủ.
+- **Đếm thấp bất thường = mùi coverage, không phải app sạch:** rất ít secret/lib trên nhiều endpoint → rule
+  trích nhiều khả năng CHƯA bắt hết (token/secret định dạng lạ) → săn kỹ hơn ở bước 4b; ghi rõ "trục lib/CVE
+  yếu vì chỉ nhận ra N lib".
 - `jsmin fetch --project p --plan --json` (agent tự chạy được, không gửi gì) → còn ứng viên
   chunk/.map chưa tải?
 - **Ra:** mục "Độ phủ" trong file + đề xuất cho người (record thêm role, `fetch --yes` — HỎI,
@@ -82,8 +98,11 @@ Gom, khử trùng theo `(kind, identity)`, bỏ mục `status=ignored`:
   tool `changed` → chạy CLI `jsmin changed --project p --json` (offline, tự chạy được; có `prev_attrs`).
 - Sắp xếp: role-diff > secret không public > method ghi/xoá + từ khoá nhạy cảm > host
   nội bộ/staging > còn lại. Ghi danh sách vào file (mục "Danh sách ngắn"), đánh số.
-- Người chọn **toàn bộ danh sách** (không giới hạn số mục) — vì vậy bước 3 phải ghi thẻ ngay
-  sau từng mục (mục 4 dưới).
+- **Ngân sách phủ (app lớn):** cam kết đào HẾT nhóm ưu tiên cao (role-diff/secret/ghi-xoá+nhạy cảm, và mọi
+  interest ≥ 0.3). Phần đuôi interest thấp → ghi MỘT dòng "còn N mục interest thấp: chưa phân tích" trong file,
+  **không chết giữa danh sách**. Danh sách dài (>~30 mục) → chia batch ~10 mục; ghi "batch X xong" vào file;
+  phiên sau đọc file, bỏ mục đã có thẻ / `status=seen` cùng ngày, làm batch kế.
+- Bước 3 ghi thẻ **và** cập nhật ledger ngay sau từng mục (bước 3.6) — không dồn về cuối.
 
 ### Bước 3 — Đào sâu từng mục (lõi)
 Cho mỗi mục, theo thứ tự:
@@ -100,18 +119,24 @@ Cho mỗi mục, theo thứ tự:
    Mỗi lần search: `limit` nhỏ (5–10), `context` 120–200; mở rộng bằng `get_slice` khi cần.
    Thêm `kind`: `kind=js` (hoặc `html`) khi lần theo code — bỏ nhiễu từ request đã lưu; `kind=request`
    khi cần request thô thật (header auth, body đã gửi, role gọi).
-4. **Dựng lại request:** method, URL đầy đủ (origin `?` → ghi base suy ra từ đâu), path param,
-   query, body (field + kiểu + nguồn giá trị), header, content-type, role nào gọi.
-5. Chạy checklist lõi (`references/checklist.md` §C) cho đúng loại mục. Không đánh dấu ô nào
-   không có bằng chứng.
-6. Viết thẻ (mục 3 dưới) và **ghi vào file ngay**.
+4. **Dựng lại request — observed trước:** có sighting `observed` → lấy method/URL/header/body/role từ request
+   thật, rồi dùng code bổ sung field chưa bấm tới; chỉ có code → dựng từ lời gọi. Ghi: method, URL đầy đủ
+   (origin `?` → base suy ra từ đâu), path param, query, body (field + kiểu + nguồn), header, content-type, role.
+5. Chạy checklist lõi (`references/checklist.md` §C) cho đúng loại mục, kèm block điều kiện §C nếu hợp (endpoint
+   tài chính, app có 2FA). Không đánh dấu ô nào không có bằng chứng.
+6. Viết thẻ (mục 3 dưới), **ghi file ngay**, **và cập nhật ledger luôn** (dùng note đã đọc ở bước 3.1 để khỏi
+   đọc lại, theo luật merge §0.7):
+   `jsmin ignore "<identity>" --kind <kind> --project p --status seen --note "js-analyze <YYYY-MM-DD>: <kết luận ≤80 ký tự>"`
 
 Dừng đào một mục khi: đã có đủ hình dạng request + kết luận checklist, hoặc 8 lần search/slice
 mà không thêm thông tin (ghi "chưa lần ra được: …").
 
 ### Bước 4 — Đối chiếu (vẫn không gửi gì)
 - Burp MCP (nếu kết nối được): `get_proxy_http_history_regex` regex hẹp theo path, `count` ≤ 5
-  → đã từng bị gọi thật chưa, role nào, status code, body request/response thật.
+  → đã từng bị gọi thật chưa, role nào, status code, body request/response thật. Pattern đáng chạy:
+  `Bearer undefined|Bearer null|Authorization:\s*$` (gọi thiếu auth), `Access-Control-Allow-Origin: \*`
+  (CORS mở), `10\.|192\.168\.|172\.(1[6-9]|2|3[01])\.` (IP nội bộ rò). Output Burp >~50 KB → tách subagent,
+  mỗi subagent một pattern, trả tóm tắt ≤500 token. Đọc Burp chỉ là **read-only**: finding vẫn là ứng viên.
 - `role_diff` lần nữa cho mục cụ thể: "chưa thấy ở anon" ≠ "anon bị chặn".
 - Guard chỉ ở client (route guard/ẩn nút) mà endpoint không có dấu hiệu kiểm quyền phía
   client nào khác → ghi rõ: *client chặn; server chưa biết*.
@@ -138,13 +163,13 @@ cho toàn danh sách và context còn dư)
   luồng source → sink → ghi "sink có, chưa thấy nguồn kiểm soát được".
 
 ### Bước 6 — Bàn giao
-1. Ledger: với mỗi mục đã có thẻ:
-   `jsmin ignore "<identity>" --kind <kind> --project p --status seen --note "js-analyze <YYYY-MM-DD>: <kết luận ≤80 ký tự>"`
-2. Ứng viên AuthZ (BFLA/IDOR/mass assignment) →
-   `jsmin export --project p --format openapi --high <cao> --low <thấp> --out <dir>\bfla.json`
-   (agent tự chạy được) và soạn gợi ý test cho atz. **Lệnh `atz run` chỉ in ra, hỏi người.**
-3. Phần "Tổng kết" đầu file: số mục, số thẻ theo mức tin, 5 mục đáng kiểm nhất, độ phủ còn
-   thiếu, những gì chưa lần ra, **số đề xuất rule** (sót hẳn / sai / weak cần nâng).
+1. Ledger đã cập nhật dần ở bước 3.6 — ở đây chỉ rà mục nào còn sót.
+2. Ứng viên AuthZ → export cho atz: role **khác cấp** (anon↔user, admin↔user) →
+   `jsmin export --project p --format openapi --high <cao> --low <thấp> --out <dir>\bfla.json`;
+   role **cùng cấp** → bỏ BFLA, soạn danh sách IDOR (endpoint + tham số id) thay cho export high/low.
+   **Lệnh `atz run` chỉ in ra, hỏi người.**
+3. **Phần "Tổng kết" đầu file = ma trận 3 mức reproduce × nghiêm trọng** (mục 3c). Kèm: độ phủ còn thiếu,
+   những gì chưa lần ra, **số đề xuất rule** (sót hẳn / sai / weak cần nâng).
 4. Trả lời người trong chat: tóm tắt ngắn + đường dẫn file. Không dán lại toàn bộ thẻ.
 
 ## 3. Mẫu thẻ phân tích
@@ -157,7 +182,10 @@ bọc backtick). Thẻ gộp nhiều entity → mỗi entity một thẻ, hoặc
 ```markdown
 ### [N] <kind> <identity>
 - **Loại ứng viên:** BFLA | IDOR | mass assignment | secret lộ | endpoint nhạy cảm | host nội bộ | client-side (<loại>) | thông tin
-- **Độ tin:** cao | vừa | thấp — <vì sao, 1 dòng>
+- **Nghiêm trọng:** critical | high | medium | low — NẾU xác nhận (vẫn là ứng viên); theo thang §3c
+- **Reproduce:** 1 (dễ) | 2 (vừa) | 3 (khó) — theo thang §3c, 1 dòng vì sao
+- **Độ tin:** cao | vừa | thấp — <có thật trong code/request không, 1 dòng>
+- **Kiểm chứng:** chưa | người đã xem Burp (read-only, đã-từng-gọi) | đã khai thác (người xác nhận)
 - **Role:** thấy ở <roles>; chưa thấy ở <roles>
 - **Request dựng lại:** `<METHOD> <url>` · path: … · query: … · body: {field: kiểu ← nguồn} · header: … · content-type: …
 - **Bằng chứng:**
@@ -169,6 +197,26 @@ bọc backtick). Thẻ gộp nhiều entity → mỗi entity một thẻ, hoặc
 - **Chưa lần ra:** <nếu có>
 ```
 
+## 3c. Thang nghiêm trọng + reproduce, và ma trận Tổng kết
+
+**Nghiêm trọng (NẾU xác nhận — mọi mục vẫn là ứng viên):**
+- **critical:** chuyển/mất tiền, đặt/huỷ lệnh thay người, chiếm tài khoản, bypass auth toàn cục, RCE.
+- **high:** IDOR/BFLA đọc-ghi dữ liệu nhạy cảm hoặc PII, lộ secret dùng được, mass assignment nâng quyền.
+- **medium:** host/endpoint nội bộ-staging lộ, info leak, open redirect, DOM-XSS cần tương tác.
+- **low:** public-by-design, giá trị thấp, chỉ ẩn UI, lý thuyết.
+
+**Reproduce (độ khó xác nhận/khai thác một ứng viên thụ động):**
+- **Mức 1 — dễ:** một request, một tài khoản, không state đặc biệt (endpoint không auth, secret trong bundle,
+  debug flag qua localStorage, IDOR id tăng dần gọi thẳng). 1 request Repeater hoặc 1 dòng console là đủ.
+- **Mức 2 — vừa:** cần tài khoản thứ hai / role cụ thể / token đã bắt / tiền đề nhiều bước (IDOR 2 user cùng
+  cấp, BFLA cần token quyền thấp, mass assignment cần session + body chế, rò token qua URL/Referer).
+- **Mức 3 — khó:** cần timing/đồng thời, chuỗi bước, hoặc hạ tầng không kiểm soát (race/double-spend, bypass
+  luồng 2FA init→verify→action, dùng lại token chéo service, prototype pollution cần gadget, DOM-XSS cần nối
+  source→sink + cách chuyển).
+
+**Ma trận Tổng kết (đầu file):** ba mục lớn theo thứ tự **Mức 1 → 2 → 3**; trong mỗi mục xếp **critical → low**.
+Mỗi dòng: `[N] <kind> <identity> — <severity> — <1 dòng>`. Mục không có thì ghi "(không có)".
+
 ## 3b. Mẫu thẻ đề xuất rule (bước 4b)
 
 Tiêu đề `### [R<N>] <tên ngắn của cấu trúc bị sót>` (chữ `R` để dashboard không nhầm với thẻ entity). Thẻ nằm ở mục
@@ -178,15 +226,11 @@ Tiêu đề `### [R<N>] <tên ngắn của cấu trúc bị sót>` (chữ `R` đ
 ### [R<N>] <tên cấu trúc, vd. "URL ghép từ mảng rồi join('/')">
 - **Loại:** sót hẳn | sai | weak cần nâng — kind: endpoint|secret|param|route|host|lib|graphql_op
 - **Gặp:** <số lần> · ví dụ: `<asset[:12]>@<offset>` (<url file>): `<trích ≤200 ký tự>`
-- **Ledger hiện có:** <không có | identity + vì sao sai/weak>
-- **Vì sao jsmin sót:** <cấu trúc analyzer chưa hiểu: jsluice không đi tới, constConcat không gấp, regex secret thiếu…>
-- **Mẫu tổng quát:** đoạn JS/request TỰ VIẾT LẠI, đổi hết tên/host/path của target sang tên chung (`api.example.com`,
-  `/api/items/{id}`) — đây là thứ duy nhất được phép vào repo jsmin sau khi Glory duyệt.
-- **Rule đề xuất:** mô tả tất định (truy vấn cây cú pháp / regex / bảng dữ liệu), file nên sửa (`internal/analyze/…`),
-  độ tin đề xuất (mạnh, hay `weak`).
-- **Rủi ro nhiễu:** chuỗi nào khác cũng khớp; cách loại trừ.
-- **Test tổng hợp:** input (mẫu tổng quát) → finding kỳ vọng (kind, identity, method/attrs).
+- **Mẫu tổng quát:** đoạn JS/request TỰ VIẾT LẠI, đổi hết tên/host/path target sang tên chung
+  (`api.example.com`, `/api/items/{id}`) — thứ DUY NHẤT được vào repo jsmin sau khi Glory duyệt.
+- **Rule đề xuất (1 dòng):** tất định (cây cú pháp / regex / bảng dữ liệu) + file (`internal/analyze/…`) + độ tin (mạnh/weak).
 - **Trạng thái:** đề xuất
+- (Chi tiết rủi ro nhiễu + test tổng hợp để lại cho phiên phát triển jsmin, không điền lúc phân tích.)
 ```
 
 Khi Glory duyệt một đề xuất (trong phiên phát triển jsmin, không phải phiên phân tích): cài rule vào `internal/analyze`
@@ -199,7 +243,9 @@ với test tổng hợp từ "Mẫu tổng quát" + mutation check, chạy `go t
 - Không giữ slice cũ trong câu trả lời; thẻ trong file là bộ nhớ.
 - Context sắp đầy → ghi "Tiếp tục từ mục N" vào file rồi báo người; phiên sau đọc file + bỏ
   qua các identity đã có thẻ / `status=seen` cùng ngày.
-- `search_asset` trả `total_capped`/`next_offset` → thu hẹp regex thay vì lật hết trang.
+- `search_asset` trả `total_capped`/`next_offset` → thu hẹp regex thay vì lật hết trang. Match nhiều:
+  >50 → thêm `kind` + `asset` (chunk lớn nhất) để focus; >100 → đếm theo từng asset, chỉ ghi count + tên
+  asset; >200 → ghi "N match / M asset, mẫu đại diện: [3 ví dụ]", không đào từng match.
 
 ## 5. Đọc kết quả jsmin cho đúng
 
@@ -216,3 +262,5 @@ với test tổng hợp từ "Mẫu tổng quát" + mutation check, chạy `go t
   có thể là code chết hoặc tính năng ẩn — **đáng chú ý chính vì vậy**.
 - Secret `is_public_by_design` (Google/Firebase key) → kiểm *cấu hình hạn chế*, không phải lộ.
 - Route ≠ endpoint: route là trang UI client; endpoint là API.
+- Bundle minified: tên method/biến vô nghĩa (`a`, `t.post`) → đừng tin tên; bám literal path/URL và request
+  `observed`. Rất ít secret/lib trên app lớn = trích chưa đủ, không phải sạch.

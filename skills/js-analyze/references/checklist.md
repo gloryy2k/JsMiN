@@ -10,6 +10,8 @@ Bắt đầu hẹp; `limit` 5–10; thêm `asset` khi đã biết file.
 `impersonat` `sudo` `role` `permission` `user/all` `users` `report` `log` `metrics` `health`
 `graphql` `ws` `socket` `webhook` `callback` `redirect` `proxy` `url` `fetch` `render`
 `preview` `invite` `reset` `verify` `otp` `coupon` `price` `refund` `order` `payment`
+`2fa` `mfa` `totp` `sms` `confirm` `init` `transaction` `transfer` `withdraw` `deposit`
+`mock` `fake` `stub` `sandbox` `simulate` `bypass` `override`
 
 ## B. Tên param đáng chú ý
 
@@ -48,13 +50,28 @@ Cách kiểm: cùng request bằng token role thấp.
 hoặc tên biến/hằng chứa nó), môi trường (prod/staging).
 
 **Host**: category; ai gọi (search hostname); có endpoint nào chỉ đi tới host đó; staging/
-internal lộ trong bundle prod.
+internal lộ trong bundle prod. Cặp prod↔uat/staging (cùng tên, `-uat`/`stag`/`dev` vs trần) → cùng
+service hai môi trường; service nào role-set chạm khác nhau (auth lệch) → ưu tiên.
 
 **Route**: guard; endpoint mà component của route gọi; route admin có trong bundle role thấp
 (→ lộ chức năng, kiểm endpoint phía sau).
 
 **Lib**: tên + version → người tự tra CVE; ghi chỗ dùng hàm nguy hiểm của lib nếu thấy
 (`$.html`, `_.template`, `marked` không sanitize…).
+
+**Endpoint tài chính (có side-effect tiền/lệnh — CHỈ sinh ứng viên, người/atz kiểm):**
+- [ ] amount/quantity: client có validate âm/0/float/overflow/string? (`parseInt|parseFloat|Number(`) → chỉ
+      client chặn → ứng viên server không chặn.
+- [ ] requestId/orderId/idempotencyKey: nguồn? `Math.random` / tuần tự / thiếu → ứng viên replay/đoán.
+- [ ] Cùng loại thao tác có endpoint cần 2FA, endpoint không → ứng viên thiếu nhất quán.
+- [ ] State (pending→confirmed→cancelled) do client ép? → ứng viên bỏ bước ở server.
+(Race/double-spend, giá trị âm = phải GỬI request → reproduce mức 3, bàn giao cho verify.)
+
+**App có 2FA/OTP (sinh ứng viên):**
+- [ ] Endpoint hành động nhận header/param 2FA (`x-2fa`, `otp`, `transactionId`, `tokenId`)? Cái nào KHÔNG?
+- [ ] Luồng init→verify→action: `transactionId` có bound vào đúng action, hay chỉ "đã verify" chung?
+- [ ] 2FA có điều kiện phía client (`if(mockEnabled)`, `if(otpRequired)`)? → client quyết định gửi OTP = bỏ header có thể qua.
+- [ ] OTP/code mock cứng? (search §F dòng mock/debug) → chỉ là ứng viên tới khi server chấp nhận.
 
 ## D. Công thức search (lần theo code)
 
@@ -85,6 +102,12 @@ Mỗi `…` là một pattern dán thẳng vào `search_asset` (`|` là phép ho
 - **Prototype pollution:** `__proto__` · `constructor\.prototype` · merge/extend sâu tự viết — *cần chứng minh:* key từ JSON/query vào merge
 - **Lộ thông tin:** `(?i)console\.(log|debug)\(.*(token|password|secret)` · comment `TODO|FIXME|HACK` gần auth — *cần chứng minh:* —
 - **Client-side auth:** `(?i)if\s*\(.*(isAdmin|role).*\)` quanh render nút/route — *cần chứng minh:* chỉ ẩn UI → kiểm endpoint phía sau (quay về lõi)
+- **Randomness yếu cho giá trị bảo mật:** `Math\.random\(` — *cần chứng minh:* dùng cho id/token/nonce/orderId/idempotency, không phải UI
+- **Token trong URL:** `(?i)[?&](token|key|auth|jwt|session|code)=` trong `window\.open|location\.(href|assign)` — *cần chứng minh:* là auth token, rò qua Referer/log
+- **HTTP phẳng trong config:** `["']http://[^"']*(?i)(api|service|backend|gateway|trading|auth)` — *cần chứng minh:* client thật sự gọi qua HTTP (mixed content)
+- **client_secret lộ:** `(?i)client[_-]?secret\s*[:=]\s*["'][^"']{8,}` — *cần chứng minh:* client_secret trong JS = critical; chỉ client_id (không secret) = public client OK
+- **Cấu trúc token tự chế:** `btoa\(|atob\(|base64` gần auth/token — *cần chứng minh:* token chứa định danh user → giả mạo được nếu cấu trúc đoán ra
+- **Mock/debug ship lên prod:** `(?i)(mock|stub|fake|dummy|debug)[_-]?(code|otp|token|key|secret|mode|flag|scenario)` — *cần chứng minh:* giá trị được gửi trong luồng auth và server chấp nhận; flag có thật sự tắt?
 
 Mọi dòng trên chỉ là **ứng viên**; ghi "sink có, nguồn chưa kiểm soát được" khi chưa nối được
 source → sink.
@@ -108,5 +131,8 @@ Mỗi dòng là một `search_asset` (RE2). Kết quả → tra `list_entities(.
 | Route client | js | `(?i)path\s*:\s*["'`][^"'`]*["'`]` |
 | Param trong request thật | request | `(?m)^[A-Z]+ [^ ]*\?` (rồi so tên query với param của endpoint) |
 | Header tuỳ biến | request | `(?mi)^x-[a-z0-9-]+:` |
+| Mock/debug code | js | `(?i)(mock|stub|fake|dummy|debug)[_-]?(code|otp|token|key|secret|mode|flag|scenario|data)` |
+| Debug/dev flag | js | `(?i)(debug|dev|test|mock)[_-]?(mode|flag|enabled?)\s*[:=]\s*(true|!?[01])` |
+| localStorage override | js | `localStorage\.(get|set)Item\(\s*["'](?i)(debug|mock|test|override|api_?url|env)` |
 
 Khi một công thức trả quá nhiều (`total_capped`), thu hẹp theo file (`asset=`) hoặc thêm tiền tố path thật đã thấy.
